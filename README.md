@@ -4,6 +4,24 @@
 
 Phase 0 scope: **Upload → Vision OCR → SymPy → LLM explanation → human review**.
 
+## How it works
+
+```mermaid
+flowchart TD
+    photo["Student uploads a question photo"] --> ocr["Vision model<br/>reads the text and models the problem"]
+    ocr --> solver{"Can SymPy<br/>solve and check it?"}
+    solver -->|yes| verified["verified<br/>answer is shown"]
+    solver -->|the model answers alone| unverified["unverified<br/>shown with a warning"]
+    solver -->|unsure or no match| review["needs_review<br/>answer is held back"]
+    review --> admin["Admin review page"]
+    verified --> explain["Text model writes the explanation"]
+    unverified --> explain
+    review --> explain
+```
+
+The student sees the status change while the question is processed.
+SymPy decides whether an answer is verified, not the language model.
+
 ## Project structure
 
 ```
@@ -26,9 +44,10 @@ aditi/
 Supabase stays hosted — Docker runs the backend and frontend only.
 
 ```bash
-cd aditi
+cd Aditi
 cp .env.example .env
 # Edit .env with your Supabase + OpenRouter keys
+cp .env backend/.env     # docker compose reads both files
 
 docker compose up --build
 ```
@@ -128,6 +147,17 @@ You are the review queue at pilot scale. Use `/admin` to spot-check flagged ques
 - **Database:** Supabase (already hosted)
 
 Update `CORS_ORIGINS` and `NEXT_PUBLIC_API_URL` to production URLs.
+
+## Test it
+
+There are no automated tests yet.
+To check the whole path by hand:
+
+1. Open http://localhost:8000/health. It should answer.
+2. Sign up, sign in and upload a photo of an algebra or calculus question.
+3. Watch the status go from `processing` to `completed`.
+4. An answer that SymPy could check is marked `verified`.
+5. Upload a blurry photo. It should be marked `needs_review` and appear in `/admin`.
 
 ## Roadmap
 
