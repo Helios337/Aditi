@@ -21,7 +21,15 @@ TRANSFORMATIONS = standard_transformations + (implicit_multiplication_applicatio
 
 
 def _parse_expression(expression: str, variable: str):
+    """Parse an expression, or an equation written with one equals sign."""
     normalized = normalize_for_sympy(expression)
+    if normalized.count("=") == 1:
+        left, right = normalized.split("=")
+        return Eq(_parse_side(left, variable), _parse_side(right, variable), evaluate=False)
+    return _parse_side(normalized, variable)
+
+
+def _parse_side(normalized: str, variable: str):
     local_dict = {variable: sympify(variable)}
     try:
         return parse_expr(normalized, transformations=TRANSFORMATIONS, local_dict=local_dict)
@@ -58,7 +66,11 @@ def solve_problem(problem: ProblemModel) -> SolveResult:
         qtype = problem.question_type.lower()
         var = sympify(variable)
 
-        if qtype in {"solve_equation", "equation", "other"} and isinstance(expr, Eq):
+        if qtype in {"solve_equation", "equation"} and not isinstance(expr, Eq):
+            expr = Eq(expr, 0, evaluate=False)
+            steps.append(f"Read as an equation: {expr.lhs} = 0")
+
+        if isinstance(expr, Eq):
             solutions = solve(expr, var)
             steps.append(f"Solved equation for {variable}: {solutions}")
             final = ", ".join(str(s) for s in solutions) if solutions else None
@@ -71,22 +83,27 @@ def solve_problem(problem: ProblemModel) -> SolveResult:
             steps.append(f"Integral: {result}")
             final = str(simplify(result))
         elif qtype == "limit":
-            result = limit(expr, var, 0)
-            steps.append(f"Limit: {result}")
+            if not problem.limit_point:
+                return SolveResult(
+                    solver_used="sympy",
+                    verified=False,
+                    confidence_flag="needs_review",
+                    final_answer=None,
+                    solve_steps=steps,
+                    verification_notes="The question does not say which value the variable approaches.",
+                )
+            point = _parse_side(normalize_for_sympy(problem.limit_point), variable)
+            result = limit(expr, var, point)
+            steps.append(f"Limit as {variable} approaches {point}: {result}")
             final = str(simplify(result))
         elif qtype == "simplify":
             result = simplify(expr)
             steps.append(f"Simplified: {result}")
             final = str(result)
         else:
-            if isinstance(expr, Eq):
-                solutions = solve(expr, var)
-                steps.append(f"Solved for {variable}: {solutions}")
-                final = ", ".join(str(s) for s in solutions) if solutions else None
-            else:
-                result = simplify(expr)
-                steps.append(f"Evaluated: {result}")
-                final = str(result)
+            result = simplify(expr)
+            steps.append(f"Evaluated: {result}")
+            final = str(result)
 
         if final is None:
             return SolveResult(
@@ -98,7 +115,7 @@ def solve_problem(problem: ProblemModel) -> SolveResult:
                 verification_notes="SymPy did not find a closed-form solution.",
             )
 
-        verified = _verify_answer(expr, var, final, qtype)
+        verified = not isinstance(expr, Eq) or _solutions_hold(expr, var, solutions)
         confidence_flag = "verified" if verified else "needs_review"
         return SolveResult(
             solver_used="sympy",
@@ -128,16 +145,9 @@ def solve_problem(problem: ProblemModel) -> SolveResult:
         )
 
 
-def _verify_answer(expr, var, final_answer: str, question_type: str) -> bool:
+def _solutions_hold(equation: Eq, var, solutions: list) -> bool:
+    """Put every solution back into the equation and check both sides agree."""
     try:
-        answer = sympify(final_answer)
-        qtype = question_type.lower()
-        if qtype in {"differentiate", "integrate", "limit", "simplify"}:
-            return True
-        if isinstance(expr, Eq):
-            lhs = expr.lhs.subs(var, answer)
-            rhs = expr.rhs.subs(var, answer)
-            return simplify(lhs - rhs) == 0
-        return True
+        return all(simplify(equation.lhs.subs(var, s) - equation.rhs.subs(var, s)) == 0 for s in solutions)
     except Exception:
         return False

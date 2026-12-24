@@ -47,18 +47,42 @@ async def review_question(
     payload: ReviewUpdate,
     _: Annotated[AuthUser, Depends(require_admin)],
 ) -> dict:
+    """Approve, correct or hold back an answer. Fields that are left out keep their value."""
     supabase = get_supabase()
+    found = (
+        supabase.table("questions")
+        .select("status, final_answer, confidence_flag")
+        .eq("id", str(question_id))
+        .limit(1)
+        .execute()
+    )
+    if not found.data:
+        raise HTTPException(status_code=404, detail="Question not found")
+    question = found.data[0]
+    if question["status"] in {"pending", "processing"}:
+        # The pipeline would overwrite the review when it finishes.
+        raise HTTPException(status_code=409, detail="This question is still being processed. Try again in a moment.")
+
+    flag = payload.confidence_flag or question["confidence_flag"]
+    answer = question["final_answer"] if payload.final_answer is None else payload.final_answer.strip()
+    if flag == "needs_review":
+        answer = None  # a held back answer is never shown
+    elif not answer:
+        raise HTTPException(status_code=422, detail="Add the answer before you approve this question.")
+
     update_payload = {
         "reviewed": payload.reviewed,
         "reviewed_at": utc_now_iso() if payload.reviewed else None,
         "updated_at": utc_now_iso(),
+        "final_answer": answer,
+        "confidence_flag": flag,
     }
-    if payload.final_answer is not None:
-        update_payload["final_answer"] = payload.final_answer
     if payload.explanation is not None:
-        update_payload["explanation"] = payload.explanation
-    if payload.confidence_flag is not None:
-        update_payload["confidence_flag"] = payload.confidence_flag
+        update_payload["explanation"] = payload.explanation.strip()
+    if answer != question["final_answer"]:
+        update_payload["verified"] = False  # SymPy checked the old answer, not this one
+    if answer:
+        update_payload |= {"status": "completed", "error_message": None}
 
     result = (
         supabase.table("questions")

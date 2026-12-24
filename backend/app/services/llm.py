@@ -27,6 +27,7 @@ return ONLY valid JSON matching this schema:
   "question_type": "solve_equation|differentiate|integrate|limit|simplify|other",
   "sympy_expression": "expression SymPy can parse, or null if not algebra/calculus",
   "sympy_variable": "x",
+  "limit_point": "value the variable approaches, e.g. 0, 1 or oo, or null if not a limit",
   "llm_answer": "proposed final answer string or null",
   "needs_review_reason": "reason manual review is needed, or null"
 }
@@ -49,6 +50,7 @@ Return ONLY valid JSON matching this schema:
   "question_type": "solve_equation|differentiate|integrate|limit|simplify|other",
   "sympy_expression": "expression SymPy can parse, or null if not algebra/calculus",
   "sympy_variable": "x",
+  "limit_point": "value the variable approaches, e.g. 0, 1 or oo, or null if not a limit",
   "llm_answer": "proposed final answer string or null",
   "needs_review_reason": "reason manual review is needed, or null"
 }
@@ -180,7 +182,8 @@ async def generate_explanation(
     settings = get_settings()
     if not settings.openrouter_api_key:
         steps = "\n".join(f"- {step}" for step in solve_steps)
-        return f"Verified answer: {final_answer}\n\nSteps:\n{steps}"
+        answer = f"Verified answer: {final_answer}" if final_answer else "There is no checked answer yet."
+        return f"{answer}\n\nSteps:\n{steps}"
 
     prompt = f"""Write a clear JEE-style explanation for a student.
 

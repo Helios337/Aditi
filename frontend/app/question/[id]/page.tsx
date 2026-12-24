@@ -5,58 +5,56 @@ import { useEffect, useState } from "react";
 
 import { ConfidenceBadge } from "@/components/ConfidenceBadge";
 import { Header } from "@/components/Header";
+import { ReviewForm } from "@/components/ReviewForm";
 import { getQuestion } from "@/lib/api";
 import { createClient } from "@/lib/supabase/client";
-import type { Question } from "@/lib/types";
+import { isWorking, type Question } from "@/lib/types";
 
 export default function QuestionPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const [question, setQuestion] = useState<Question | null>(null);
   const [email, setEmail] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    let interval: ReturnType<typeof setInterval> | undefined;
+    let loaded = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
     async function load() {
-      const supabase = createClient();
       const {
         data: { session },
-      } = await supabase.auth.getSession();
-
+      } = await createClient().auth.getSession();
+      if (!active) return;
       if (!session) {
         router.push("/login");
         return;
       }
+      setEmail(session.user.email ?? null);
+      setToken(session.access_token);
 
-      if (active) setEmail(session.user.email ?? null);
-
+      let again = false;
       try {
         const data = await getQuestion(session.access_token, params.id);
-        if (active) {
-          setQuestion(data);
-          setError(null);
-        }
-        if (data.status === "pending" || data.status === "processing") {
-          interval = setInterval(async () => {
-            const updated = await getQuestion(session.access_token, params.id);
-            if (active) setQuestion(updated);
-            if (updated.status === "completed" || updated.status === "failed") {
-              clearInterval(interval);
-            }
-          }, 3000);
-        }
+        if (!active) return;
+        setQuestion(data);
+        setError(null);
+        loaded = true;
+        again = isWorking(data.status);
       } catch (err) {
-        if (active) setError(err instanceof Error ? err.message : "Failed to load question");
+        if (!active) return;
+        setError(err instanceof Error ? err.message : "Failed to load question");
+        again = loaded; // a short network problem must not stop the updates
       }
+      if (again) timer = setTimeout(load, 3000);
     }
 
     load();
     return () => {
       active = false;
-      if (interval) clearInterval(interval);
+      clearTimeout(timer);
     };
   }, [params.id, router]);
 
@@ -66,7 +64,7 @@ export default function QuestionPage() {
       <main className="mx-auto max-w-3xl px-4 py-8">
         {error ? <p className="text-sm text-rose-600">{error}</p> : null}
         {!question ? (
-          <p className="text-sm text-zinc-500">Loading question...</p>
+          error ? null : <p className="text-sm text-zinc-500">Loading question...</p>
         ) : (
           <article className="space-y-6 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -76,7 +74,7 @@ export default function QuestionPage() {
                   {question.topic || "Your question"}
                 </h1>
               </div>
-              <ConfidenceBadge flag={question.confidence_flag} />
+              <ConfidenceBadge flag={question.confidence_flag} status={question.status} />
             </div>
 
             {question.image_url ? (
@@ -91,7 +89,7 @@ export default function QuestionPage() {
             <section>
               <h2 className="text-sm font-medium text-zinc-700">OCR text</h2>
               <pre className="mt-2 whitespace-pre-wrap rounded-xl bg-zinc-50 p-4 text-sm text-zinc-700">
-                {question.ocr_text || "Waiting for OCR..."}
+                {question.ocr_text || (isWorking(question.status) ? "Reading the photo..." : "No text was read.")}
               </pre>
             </section>
 
@@ -107,7 +105,7 @@ export default function QuestionPage() {
                 <p className="font-medium">Processing failed</p>
                 <p className="mt-2">{question.error_message || "Please try uploading again."}</p>
               </section>
-            ) : question.confidence_flag === "needs_review" ? (
+            ) : question.status === "completed" && question.confidence_flag === "needs_review" ? (
               <section className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
                 This answer needs manual review. Working explanation is shown below, but no verified
                 final answer is displayed yet.
@@ -133,9 +131,13 @@ export default function QuestionPage() {
                 <span>OCR confidence: {(question.ocr_confidence * 100).toFixed(0)}%</span>
               ) : null}
               {question.verified ? <span>SymPy verified</span> : null}
+              {question.reviewed && question.final_answer ? <span>Checked by a person</span> : null}
             </div>
           </article>
         )}
+        {question?.can_review && token && !isWorking(question.status) ? (
+          <ReviewForm question={question} token={token} onSaved={setQuestion} />
+        ) : null}
       </main>
     </div>
   );

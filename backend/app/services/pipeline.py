@@ -42,18 +42,14 @@ async def process_question(question_id: UUID, image_bytes: bytes, content_type: 
         )
         solve_result = solve_problem(problem)
 
-        confidence_flag = solve_result.confidence_flag
-        if problem.needs_review_reason and confidence_flag == "verified":
-            confidence_flag = "needs_review"
-
-        final_answer = solve_result.final_answer
-        if confidence_flag == "needs_review":
-            final_answer = None
+        # A reason to review always wins, also over an answer from the language model alone.
+        confidence_flag = "needs_review" if problem.needs_review_reason else solve_result.confidence_flag
+        final_answer = None if confidence_flag == "needs_review" else solve_result.final_answer
 
         explanation = await generate_explanation(
             ocr_text=ocr_text,
             problem=problem,
-            final_answer=solve_result.final_answer,
+            final_answer=final_answer,
             solve_steps=solve_result.solve_steps,
             confidence_flag=confidence_flag,
         )
@@ -66,7 +62,7 @@ async def process_question(question_id: UUID, image_bytes: bytes, content_type: 
                 "topic": problem.topic,
                 "question_type": problem.question_type,
                 "solver_used": solve_result.solver_used,
-                "verified": solve_result.verified,
+                "verified": confidence_flag == "verified",
                 "confidence_flag": confidence_flag,
                 "final_answer": final_answer,
                 "explanation": explanation,
