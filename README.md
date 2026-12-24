@@ -47,7 +47,6 @@ Supabase stays hosted — Docker runs the backend and frontend only.
 cd Aditi
 cp .env.example .env
 # Edit .env with your Supabase + OpenRouter keys
-cp .env backend/.env     # docker compose reads both files
 
 docker compose up --build
 ```
@@ -109,6 +108,7 @@ API endpoints:
 - `POST /api/questions` — upload image (auth required)
 - `GET /api/questions/{id}` — poll question status
 - `GET /api/admin/questions` — review queue (admin only)
+- `PATCH /api/admin/questions/{id}/review` - approve, correct or hold back an answer (admin only)
 
 ## 3. Frontend setup
 
@@ -138,7 +138,12 @@ Frontend env:
 | `unverified` | LLM-only answer — shown with warning |
 | `needs_review` | Low OCR confidence or solver disagreement — no bare final answer |
 
-You are the review queue at pilot scale. Use `/admin` to spot-check flagged questions.
+You are the review queue at pilot scale.
+`/admin` lists the questions that nobody has checked yet.
+Open one to see the photo, then write or correct the answer and approve it, or hold it back.
+The student sees an approved answer as `verified`, with the note "Checked by a person".
+
+![The review form below a question](docs/review.png)
 
 ## 5. Deploy (when ready)
 
@@ -148,9 +153,37 @@ You are the review queue at pilot scale. Use `/admin` to spot-check flagged ques
 
 Update `CORS_ORIGINS` and `NEXT_PUBLIC_API_URL` to production URLs.
 
+### Demo accounts (optional)
+
+This makes one student and one admin account and prints their passwords once:
+
+```bash
+SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... python scripts/seed_demo_users.py
+```
+
+Set `DEMO_STUDENT_PASSWORD` and `DEMO_ADMIN_PASSWORD` to choose the passwords yourself.
+Add `admin@aditi.dev` to `ADMIN_EMAILS` to let the admin account open `/admin`.
+
 ## Test it
 
-There are no automated tests yet.
+```bash
+cd backend
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+The tests cover the SymPy solver, which answers may be shown as verified, the question pipeline who may open the API and what an admin review changes.
+They need no keys and no network.
+
+```bash
+cd frontend
+npm install
+npm run lint
+npm run build
+```
+
+GitHub runs all of these on every push.
+
 To check the whole path by hand:
 
 1. Open http://localhost:8000/health. It should answer.
@@ -176,3 +209,7 @@ To check the whole path by hand:
 4. Upload a JEE algebra/calculus question image
 5. Watch status update on the question page
 6. Review flagged items in `/admin`
+
+## Licence
+
+[MIT](LICENSE)

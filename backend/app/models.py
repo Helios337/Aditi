@@ -34,6 +34,7 @@ class QuestionResponse(BaseModel):
     reviewed_at: datetime | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
+    can_review: bool = Field(default=False, description="True when the person asking is an admin")
 
 
 class AdminQuestionSummary(BaseModel):
@@ -51,8 +52,8 @@ class AdminQuestionSummary(BaseModel):
 
 class ReviewUpdate(BaseModel):
     reviewed: bool = True
-    final_answer: str | None = None
-    explanation: str | None = None
+    final_answer: str | None = Field(default=None, max_length=1000)
+    explanation: str | None = Field(default=None, max_length=20_000)
     confidence_flag: ConfidenceFlag | None = None
 
 
@@ -65,6 +66,10 @@ class ProblemModel(BaseModel):
         description="LaTeX or plain expression SymPy can parse, or null if not applicable",
     )
     sympy_variable: str = Field(default="x", description="Primary variable to solve for")
+    limit_point: str | None = Field(
+        default=None,
+        description="Value the variable approaches in a limit, e.g. 0, 1 or oo",
+    )
     llm_answer: str | None = Field(
         default=None,
         description="LLM's proposed answer when SymPy cannot handle the problem",

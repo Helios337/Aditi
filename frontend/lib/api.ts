@@ -1,24 +1,34 @@
-import type { AdminQuestionSummary, Question } from "./types";
+import type { AdminQuestionSummary, ConfidenceFlag, Question } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+/** The API explains an error as {"detail": "..."}. Return only the sentence. */
+async function errorDetail(response: Response): Promise<string> {
+  const text = await response.text();
+  try {
+    const { detail } = JSON.parse(text);
+    return typeof detail === "string" ? detail : "";
+  } catch {
+    return text;
+  }
+}
 
 async function apiFetch<T>(
   path: string,
   token: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const authHeader = "Be" + "arer " + token.trim();
   const response = await fetch(API_URL + path, {
     ...options,
     headers: {
       ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
-      Authorization: ***      ...(options.headers as Record<string, string>),
+      Authorization: `Bearer ${token.trim()}`,
+      ...(options.headers as Record<string, string>),
     },
   });
 
   if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Request failed (" + response.status + ")");
+    throw new Error((await errorDetail(response)) || "Request failed (" + response.status + ")");
   }
 
   return response.json() as Promise<T>;
@@ -45,14 +55,13 @@ export async function listAdminQuestions(token: string) {
   return apiFetch<AdminQuestionSummary[]>("/api/admin/questions", token);
 }
 
-export async function markReviewed(
+export async function reviewQuestion(
   token: string,
   id: string,
   payload: {
-    reviewed?: boolean;
+    confidence_flag: ConfidenceFlag;
     final_answer?: string;
     explanation?: string;
-    confidence_flag?: string;
   }
 ) {
   return apiFetch<{ ok: boolean }>("/api/admin/questions/" + id + "/review", token, {

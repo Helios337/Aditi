@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import sys
 import urllib.error
 import urllib.request
@@ -13,18 +14,22 @@ SUPABASE_URL = os.environ.get("SUPABASE_URL", "http://127.0.0.1:54321").rstrip("
 SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
 STORAGE_BUCKET = os.environ.get("STORAGE_BUCKET", "question-images")
 
-DEMO_USERS = [
-    {
-        "email": "demo@aditi.dev",
-        "password": "Demo123456!",
-        "role": "student",
-    },
-    {
-        "email": "admin@aditi.dev",
-        "password": "Admin123456!",
-        "role": "admin",
-    },
-]
+
+
+def demo_users() -> list[dict[str, str]]:
+    """Demo accounts. Each password comes from the environment, or is made up for this run."""
+    return [
+        {
+            "email": "demo@aditi.dev",
+            "password": os.environ.get("DEMO_STUDENT_PASSWORD") or secrets.token_urlsafe(16),
+            "role": "student",
+        },
+        {
+            "email": "admin@aditi.dev",
+            "password": os.environ.get("DEMO_ADMIN_PASSWORD") or secrets.token_urlsafe(16),
+            "role": "admin",
+        },
+    ]
 
 
 def request(method: str, path: str, payload: dict | None = None) -> dict:
@@ -63,7 +68,8 @@ def ensure_bucket() -> None:
         raise
 
 
-def ensure_user(email: str, password: str) -> None:
+def ensure_user(email: str, password: str) -> bool:
+    """Create the account. Returns False when it already exists, with its old password."""
     try:
         request(
             "POST",
@@ -75,10 +81,11 @@ def ensure_user(email: str, password: str) -> None:
             },
         )
         print(f"Created user: {email}")
+        return True
     except RuntimeError as exc:
         if "already been registered" in str(exc).lower() or "already exists" in str(exc).lower():
             print(f"User already exists: {email}")
-            return
+            return False
         raise
 
 
@@ -88,11 +95,11 @@ def main() -> int:
         return 1
 
     ensure_bucket()
-    for user in DEMO_USERS:
-        ensure_user(user["email"], user["password"])
+    created = [user for user in demo_users() if ensure_user(user["email"], user["password"])]
 
-    print("\nDemo credentials:")
-    for user in DEMO_USERS:
+    if created:
+        print("\nDemo credentials (write them down, they are not saved anywhere):")
+    for user in created:
         print(f"  {user['role'].title():8}  {user['email']}  /  {user['password']}")
     return 0
 

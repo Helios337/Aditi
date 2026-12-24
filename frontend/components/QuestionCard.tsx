@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { ConfidenceBadge } from "@/components/ConfidenceBadge";
-import type { Question } from "@/lib/types";
+import { isWorking, type Question } from "@/lib/types";
 
 export function QuestionCard({ question }: { question: Question }) {
   return (
@@ -15,10 +15,10 @@ export function QuestionCard({ question }: { question: Question }) {
             {question.topic || question.subject || "Question"}
           </p>
           <p className="mt-1 line-clamp-2 text-sm text-zinc-500">
-            {question.ocr_text || "Processing OCR..."}
+            {question.ocr_text || (isWorking(question.status) ? "Reading the photo..." : "No text was read.")}
           </p>
         </div>
-        <ConfidenceBadge flag={question.confidence_flag} />
+        <ConfidenceBadge flag={question.confidence_flag} status={question.status} />
       </div>
       <div className="mt-3 flex items-center justify-between text-xs text-zinc-400">
         <span className="capitalize">{question.status}</span>

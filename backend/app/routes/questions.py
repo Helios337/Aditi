@@ -18,7 +18,7 @@ def _signed_image_url(storage_path: str) -> str:
     return supabase.storage.from_(settings.storage_bucket).create_signed_url(storage_path, 3600)["signedURL"]
 
 
-def _row_to_response(row: dict) -> QuestionResponse:
+def _row_to_response(row: dict, can_review: bool = False) -> QuestionResponse:
     image_url = row.get("image_url")
     if image_url and not image_url.startswith("http"):
         try:
@@ -45,6 +45,7 @@ def _row_to_response(row: dict) -> QuestionResponse:
         reviewed_at=row.get("reviewed_at"),
         created_at=row.get("created_at"),
         updated_at=row.get("updated_at"),
+        can_review=can_review,
     )
 
 
@@ -99,13 +100,14 @@ async def get_question(
     settings = get_settings()
     supabase = get_supabase()
     query = supabase.table("questions").select("*").eq("id", str(question_id))
-    if user.email not in settings.admin_email_list:
+    is_admin = user.email in settings.admin_email_list
+    if not is_admin:
         query = query.eq("student_id", user.user_id)
 
-    result = query.maybe_single().execute()
+    result = query.limit(1).execute()
     if not result.data:
         raise HTTPException(status_code=404, detail="Question not found")
-    return _row_to_response(result.data)
+    return _row_to_response(result.data[0], can_review=is_admin)
 
 
 @router.get("", response_model=list[QuestionResponse])
