@@ -10,9 +10,12 @@ ConfidenceFlag = Literal["verified", "unverified", "needs_review"]
 SolverUsed = Literal["sympy", "wolfram", "llm_only"]
 
 
-class QuestionCreateResponse(BaseModel):
-    id: UUID
-    status: QuestionStatus
+Level = Literal["auto", "kg", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "jee", "neet"]
+
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=2, max_length=3000)
+    level: Level = "auto"
 
 
 class QuestionResponse(BaseModel):
@@ -32,6 +35,8 @@ class QuestionResponse(BaseModel):
     error_message: str | None = None
     reviewed: bool = False
     reviewed_at: datetime | None = None
+    level: str | None = None
+    answer: dict | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
@@ -59,7 +64,7 @@ class ReviewUpdate(BaseModel):
 class ProblemModel(BaseModel):
     """A question as the text model understood it, with a plan for the solver."""
 
-    subject: str = "math"
+    subject: str = "maths"
     topic: str = "unknown"
     question_type: str = "other"
     plan: list[dict] = Field(default_factory=list, description="Steps for app.mathcore.plan.run_plan")

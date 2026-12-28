@@ -7,10 +7,11 @@ import { Aditi } from "@/components/Aditi";
 import { createClient } from "@/lib/supabase/client";
 
 const LINKS = [
+  { href: "/", label: "Ask", short: "Ask", icon: "M9 9 A3.2 3.2 0 1 1 13.4 12 Q12 12.7 12 14.5 M12 18.6 V18.7" },
   { href: "/check", label: "Check my working", short: "Check", icon: "M4 13 L9.5 18.5 L20 6" },
   { href: "/teach", label: "Teach Aditi", short: "Teach", icon: "M4 5 H20 V16 H11 L6.5 20 V16 H4Z" },
+  { href: "/dashboard", label: "My questions", short: "Mine", icon: "M5 4 H19 V20 H5Z M9 9 H15 M9 13 H15" },
   { href: "/teacher", label: "Teacher view", short: "Class", icon: "M5 20 V13 M12 20 V5 M19 20 V9" },
-  { href: "/dashboard", label: "Solve a photo", short: "Photo", icon: "M3 8 H8 L9.5 5 H14.5 L16 8 H21 V19 H3Z M12 10 A3.2 3.2 0 1 0 12.01 10" },
 ];
 
 /** Takes its colours from the field it stands on. On phones the main links sit at the bottom, under the thumb. */
@@ -32,7 +33,7 @@ export function Header({ email }: { email?: string | null }) {
             <Aditi className="h-11 w-11" />
             Aditi
           </Link>
-          <nav aria-label="Main" className="hidden gap-x-1 text-[0.95rem] sm:flex">
+          <nav aria-label="Main" className="hidden gap-x-1 text-[0.95rem] lg:flex">
             {LINKS.map((link) => (
               <Link
                 key={link.href}
@@ -64,7 +65,7 @@ export function Header({ email }: { email?: string | null }) {
       </header>
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 bg-ink pb-[env(safe-area-inset-bottom)] text-white sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 bg-ink pb-[env(safe-area-inset-bottom)] text-white lg:hidden"
       >
         {LINKS.map((link) => (
           <Link

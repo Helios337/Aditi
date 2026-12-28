@@ -3,6 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { AnswerSheet } from "@/components/AnswerSheet";
 import { ConfidenceBadge } from "@/components/ConfidenceBadge";
 import { Header } from "@/components/Header";
 import { getQuestion } from "@/lib/api";
@@ -67,6 +68,22 @@ export default function QuestionPage() {
         {error ? <p className="sheet p-4 text-red-pen">{error}</p> : null}
         {!question ? (
           <p className="text-lg">Loading question…</p>
+        ) : question.answer ? (
+          <>
+            <p className="speech mb-6 text-lg before:hidden">{question.answer.question}</p>
+            <AnswerSheet
+              answer={
+                question.reviewed
+                  ? {
+                      ...question.answer,
+                      answer: question.final_answer ?? question.answer.answer,
+                      flag: question.confidence_flag,
+                      note: "A person has reviewed this answer.",
+                    }
+                  : question.answer
+              }
+            />
+          </>
         ) : (
           <article className="sheet space-y-6 p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">

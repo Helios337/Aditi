@@ -7,9 +7,9 @@ const styles: Record<ConfidenceFlag, string> = {
 };
 
 const labels: Record<ConfidenceFlag, string> = {
-  verified: "Calculation verified",
-  unverified: "AI-generated, not verified",
-  needs_review: "Needs review",
+  verified: "Calculation checked",
+  unverified: "AI answer, not checked",
+  needs_review: "Do not rely on this yet",
 };
 
 export function ConfidenceBadge({ flag }: { flag: ConfidenceFlag }) {

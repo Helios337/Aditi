@@ -1,4 +1,4 @@
-import type { AdminQuestionSummary, CheckReport, ClassRoom, ClassSummary, Puzzle, Question, TeachReply } from "./types";
+import type { AdminQuestionSummary, Answer, CheckReport, ClassRoom, ClassSummary, Puzzle, Question, TeachReply } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -70,13 +70,22 @@ export function joinClass(token: string, code: string, displayName: string) {
   });
 }
 
-export async function uploadQuestion(token: string, file: File) {
-  const formData = new FormData();
-  formData.append("image", file);
-  return apiFetch<{ id: string; status: string }>("/api/questions", token, {
+export function askQuestion(token: string | null, question: string, level: string) {
+  return apiFetch<Answer>("/api/ask", token, { method: "POST", body: JSON.stringify({ question, level }) });
+}
+
+export function readQuestion(token: string, file: File) {
+  const body = new FormData();
+  body.append("image", file);
+  return apiFetch<{ text: string; confidence: number; needs_diagram: boolean }>("/api/read-question", token, {
     method: "POST",
-    body: formData,
+    body,
   });
+}
+
+/** Whether the server has an AI model. Without one it answers typed maths and chemistry only. */
+export function getHealth() {
+  return apiFetch<{ ai: boolean }>("/health", null);
 }
 
 export async function getQuestion(token: string, id: string) {

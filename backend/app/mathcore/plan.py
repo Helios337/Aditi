@@ -1,22 +1,27 @@
 """Solve a problem from a plan of small, typed steps.
 
-The language model turns a question into a plan. SymPy carries it out, and each
+A plan comes from ``quick.py`` for typed maths, or from the language model for
+questions in words. SymPy carries it out, and each
 result is checked again by a different, numeric method. So "verified" means the
 calculation is right. It cannot prove that the question was read correctly.
 """
 
+import re
 from dataclasses import dataclass, field
 
 import mpmath
 import sympy as sp
 
+from app.mathcore import chemistry as chem
 from app.mathcore import compare as cmp
+from app.mathcore.answers import same_answer
 from app.mathcore.integrals import exact_integral, quadrature
 from app.mathcore.lines import Line, parse_relation_line
 from app.mathcore.parser import MathParseError, parse_sympy, symbol, to_sympy
+from app.mathcore.units import Quantity, evaluate_formula, parse_quantity
 
 OPS = ("evaluate", "solve", "differentiate", "integrate", "limit", "sum", "maximum", "minimum",
-       "inequality", "determinant")
+       "inequality", "determinant", "formula", "balance", "molar_mass")
 PICKS = ("all", "max", "min", "sum", "product", "count", "count_integers", "sum_integers")
 
 
@@ -26,19 +31,28 @@ class PlanError(ValueError):
 
 @dataclass
 class PlanResult:
-    value: object = None  # a SymPy number or expression, or a list of them
+    value: object = None  # a SymPy number or expression, a list of them, a Quantity, or a balanced equation
     text: str = ""
     verified: bool = False
     log: list[str] = field(default_factory=list)
 
 
+class _Known(dict):
+    """Earlier results: numbers as r_1, r_2 for SymPy, and quantities that keep their units."""
+
+    def __init__(self):
+        super().__init__()
+        self.quantities: dict[str, Quantity] = {}
+
+
 def run_plan(steps: list[dict]) -> PlanResult:
     if not 0 < len(steps) <= 8:
         raise PlanError("A plan needs 1 to 8 steps")
-    known: dict = {}
+    known = _Known()
     log: list[str] = []
     all_checked = True
     value = None
+    parts: list[str] = []  # a question with several parts labels the step that answers each
     for number, step in enumerate(steps, start=1):
         op = step.get("op")
         if op not in OPS:
@@ -46,23 +60,62 @@ def run_plan(steps: list[dict]) -> PlanResult:
         value, checked = _RUNNERS[op](step, known)
         value = _pick(value, step.get("pick") or "all")
         all_checked &= checked
-        log.append(f"Step {number} ({op}): {_describe(step)} → {_show(value)}"
+        text = _show(value)
+        if op == "inequality" and isinstance(value, sp.Set):
+            text = re.sub(r"\bx\b", str(step.get("var") or "x"), text)
+        log.append(f"Step {number} ({op}): {_describe(step)} → {text}"
                    + ("" if checked else " (not independently checked)"))
-        if not isinstance(value, (list, sp.Set)):
+        if step.get("label"):
+            parts.append(f"{re.sub(r'[^A-Za-z ]', '', str(step['label'])).strip()[:30] or 'part'} = {text}")
+        if isinstance(value, Quantity):
+            known.quantities[f"r_{number}"] = value
+            known[symbol(f"r_{number}")] = value.number
+        elif isinstance(value, sp.Basic) and not isinstance(value, sp.Set):
             known[symbol(f"r_{number}")] = value
-    return PlanResult(value, _show(value), all_checked, log)
+    return PlanResult(value, ", ".join(parts) if len(parts) > 1 else text, all_checked, log)
 
 
 def _describe(step: dict) -> str:
-    body = step.get("expr") or ", ".join(step.get("equations") or []) or str(step.get("matrix") or "")
-    extra = [f"{k} = {step[k]}" for k in ("lower", "upper", "point", "at", "report") if step.get(k) not in (None, "")]
+    body = (step.get("expr") or ", ".join(step.get("equations") or []) or step.get("equation")
+            or step.get("formula") or str(step.get("matrix") or ""))
+    extra = [f"{k} = {v}" for k, v in (step.get("values") or {}).items()]
+    extra += [f"{k} = {step[k]}" for k in ("lower", "upper", "point", "at", "report") if step.get(k) not in (None, "")]
     return body + (f" [{', '.join(extra)}]" if extra else "")
 
 
 def _show(value) -> str:
     if isinstance(value, list):
         return ", ".join(_show(v) for v in value) if value else "no solution"
-    return sp.sstr(value)
+    if isinstance(value, sp.Set):
+        return _show_set(value)
+    if not isinstance(value, sp.Basic):
+        return str(value)
+    if value.is_Float:
+        return str(Quantity(value, (0,) * 6))
+    text = sp.sstr(value, order="lex").replace("**", "^")
+    text = re.sub(r"\bAbs\(([^()]*)\)", r"|\1|", re.sub(r"\bE\b", "e", text))
+    text = re.sub(r"\bexp\(", "e^(", re.sub(r"\blog\(", "ln(", text))
+    return re.sub(r"(?<![\w^.])(\d+)\*(?=[A-Za-z(])", r"\1", text).replace(")*(", ")(")  # 5x, not 5*x
+
+
+def _show_set(value: sp.Set) -> str:
+    if value == sp.S.EmptySet:
+        return "no solution"
+    if value == sp.S.Reals:
+        return "every real number"
+    parts = value.args if isinstance(value, sp.Union) else [value]
+    out = []
+    for part in sorted(parts, key=lambda p: float(p.inf)):
+        if isinstance(part, sp.FiniteSet):
+            out += [f"x = {_show(v)}" for v in part]
+        elif part.inf == -sp.oo:
+            out.append(f"x {'<' if part.right_open else '<='} {_show(part.sup)}")
+        elif part.sup == sp.oo:
+            out.append(f"x {'>' if part.left_open else '>='} {_show(part.inf)}")
+        else:
+            out.append(f"{_show(part.inf)} {'<' if part.left_open else '<='} x "
+                       f"{'<' if part.right_open else '<='} {_show(part.sup)}")
+    return " or ".join(out)
 
 
 def _expr(step: dict, key: str, known: dict) -> sp.Expr:
@@ -88,6 +141,8 @@ def _pick(value, how: str):
         raise PlanError(f"Unknown pick: {how}")
     if how == "all":
         return value
+    if isinstance(value, (Quantity, str)):
+        raise PlanError(f"'{how}' cannot be used here")
     if isinstance(value, sp.Set):
         if how not in {"count_integers", "sum_integers"}:
             raise PlanError("Use count_integers or sum_integers with an inequality")
@@ -120,7 +175,10 @@ def _tidy(value: sp.Expr) -> sp.Expr:
 
 def _evaluate(step, known):
     raw = _expr(step, "expr", known)
-    value = _tidy(raw.doit())
+    form = step.get("form")
+    if form not in (None, "", "factor", "expand"):
+        raise PlanError(f"Unknown form: {form}")
+    value = {"factor": sp.factor, "expand": sp.expand}.get(form, _tidy)(raw.doit())
     if value.has(sp.Integral, sp.nan, sp.zoo):
         raise PlanError("This expression has no exact value")
     return value, cmp.compare_expressions(raw, value)[0]
@@ -133,6 +191,8 @@ def _solve(step, known):
     line = Line("", [[r for t in texts for r in parse_relation_line(str(t)).branches[0]]])
     equations = [(to_sympy(r.left) - to_sympy(r.right)).subs(known) for r in line.branches[0] if r.op == "="]
     conditions = [r for r in line.branches[0] if r.op != "="]
+    if equations and all(sp.simplify(f) == 0 for f in equations):
+        raise PlanError("This is true for every value, so there is no single answer")
     names = step.get("unknowns") or [step.get("var") or "x"]
     unknowns = [parse_sympy(str(n)) for n in names]
     if not all(u.is_Symbol for u in unknowns):
@@ -149,7 +209,11 @@ def _solve(step, known):
             candidates = [{x: v} for v in found]
             complete = _count_matches(f, x, float(lower), float(upper), [c[x] for c in candidates])
         else:
+            if f.has(*cmp.PERIODIC):
+                raise PlanError("A trigonometric equation needs 'lower' and 'upper'")
             candidates = [{x: v} for v in sp.solve(f, x)]
+            if f.free_symbols == {x} and not f.is_polynomial(x):
+                complete = _count_matches(f, x, -50.0, 50.0, [c[x] for c in candidates])
     else:
         candidates = sp.solve(equations, unknowns, dict=True)
         if any(v.free_symbols & set(unknowns) for c in candidates for v in c.values()) or \
@@ -392,7 +456,42 @@ def _determinant(step, known):
     return value, sp.simplify(value - matrix.det(method="laplace")) == 0
 
 
+def _formula(step, known):
+    values = {}
+    for name, text in (step.get("values") or {}).items():
+        text = str(text).strip()
+        if text.startswith("r_") and text not in known.quantities:
+            raise PlanError(f"{text} is not a result with a unit")
+        values[name] = known.quantities.get(text) or parse_quantity(text)
+    expr = str(step.get("expr") or "")
+    for name in known.quantities:
+        if re.search(rf"\b{name}\b", expr):
+            values.setdefault(name, known.quantities[name])
+    if not expr:
+        raise PlanError("'formula' needs 'expr'")
+    return evaluate_formula(expr.split("=")[-1], values, str(step.get("unit") or ""))
+
+
+def _balance(step, known):
+    left, right = chem.balance(str(step.get("equation") or step.get("expr") or ""))
+    checked = chem.atom_count(left) == chem.atom_count(right)
+    report = step.get("report")
+    if report == "sum":
+        return sp.Integer(sum(n for n, _ in left + right)), checked
+    if report:
+        found = [n for n, name in left + right if name == str(report).replace(" ", "")]
+        if not found:
+            raise PlanError(f"{report} is not in the equation")
+        return sp.Integer(found[0]), checked
+    return chem.write_equation(left, right), checked
+
+
+def _molar_mass(step, known):
+    return chem.molar_mass(str(step.get("formula") or step.get("expr") or "")), True
+
+
 _RUNNERS = {
+    "formula": _formula, "balance": _balance, "molar_mass": _molar_mass,
     "evaluate": _evaluate, "solve": _solve, "differentiate": _differentiate, "integrate": _integrate,
     "limit": _limit, "sum": _sum, "inequality": _inequality, "determinant": _determinant,
     "maximum": lambda s, k: _extremum(s, k, True), "minimum": lambda s, k: _extremum(s, k, False),
@@ -401,6 +500,13 @@ _RUNNERS = {
 
 def match_option(value, options: dict[str, str]) -> tuple[str | None, bool]:
     """Return (option letter, whether the options could be compared)."""
+    if isinstance(value, (Quantity, str)) or (isinstance(value, sp.Basic) and _have_units(options)):
+        for tolerance in (0.003, 0.02):  # a close option must not hide the right one
+            same = {k: same_answer(_show(value), str(v), tolerance) for k, v in options.items()}
+            found = [k for k, v in same.items() if v]
+            if len(found) == 1:
+                return found[0], True
+        return None, None not in same.values() and bool(same)
     readable, matches = 0, []
     for letter, text in options.items():
         try:
@@ -417,3 +523,7 @@ def match_option(value, options: dict[str, str]) -> tuple[str | None, bool]:
         if same:
             matches.append(letter)
     return (matches[0] if len(matches) == 1 else None), readable == len(options) and readable > 0
+
+
+def _have_units(options: dict[str, str]) -> bool:
+    return bool(options) and all(re.match(r"^\s*[-+]?[\d./]+\s+[A-Za-z%]", str(v)) for v in options.values())

@@ -32,6 +32,10 @@ CREATE TABLE IF NOT EXISTS questions (
     updated_at TIMESTAMPTZ DEFAULT now()
 );
 
+-- Ask a question: the student's class, and the full answer with hints and steps.
+ALTER TABLE questions ADD COLUMN IF NOT EXISTS level TEXT;
+ALTER TABLE questions ADD COLUMN IF NOT EXISTS answer JSONB;
+
 CREATE TABLE IF NOT EXISTS corpus_solutions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     source TEXT,
@@ -123,6 +127,5 @@ GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
 GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO service_role;
 
--- Storage bucket for question images (create in Supabase Dashboard or via API):
--- Bucket name: question-images (private)
--- Allowed MIME: image/jpeg, image/png, image/webp
+-- Photos are read and then dropped, so new projects need no storage bucket.
+-- Older projects keep the private bucket question-images for questions asked before this change.

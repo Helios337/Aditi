@@ -1,12 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { Header } from "@/components/Header";
 import { JoinClass } from "@/components/JoinClass";
 import { QuestionCard } from "@/components/QuestionCard";
-import { QuestionUpload } from "@/components/QuestionUpload";
 import { listQuestions } from "@/lib/api";
 import { createClient } from "@/lib/supabase/client";
 import type { Question } from "@/lib/types";
@@ -69,26 +69,22 @@ export default function DashboardPage() {
             {error}
           </div>
         ) : null}
-        <div className="space-y-6">
-          <QuestionUpload
-            token={token}
-            onUploaded={(id) => {
-              refreshQuestions(token);
-              router.push(`/question/${id}`);
-            }}
-          />
-          <JoinClass token={token} />
-        </div>
         <section className="space-y-3">
-          <h2 className="text-2xl">Recent questions</h2>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+            <h1 className="text-4xl">My questions</h1>
+            <Link href="/" className="key">
+              Ask a question
+            </Link>
+          </div>
           {questions.length === 0 ? (
-            <p className="sheet p-6">
-              No questions yet. Upload your first doubt to get started.
-            </p>
+            <p className="sheet p-6">Nothing here yet. Questions you ask while signed in are kept on this page.</p>
           ) : (
             questions.map((question) => <QuestionCard key={question.id} question={question} />)
           )}
         </section>
+        <div>
+          <JoinClass token={token} />
+        </div>
       </main>
     </div>
   );

@@ -2,6 +2,25 @@ export type QuestionStatus = "pending" | "processing" | "completed" | "failed";
 export type ConfidenceFlag = "verified" | "unverified" | "needs_review";
 export type SolverUsed = "sympy" | "wolfram" | "llm_only";
 
+/** The reply to one question. */
+export interface Answer {
+  question: string;
+  level: string;
+  subject: string;
+  topic: string;
+  answer: string | null;
+  flag: ConfidenceFlag;
+  /** What was checked, and what was not. */
+  note: string;
+  hints: string[];
+  steps: { text: string; why: string }[];
+  trap: string | null;
+  practice: string | null;
+  /** First line and task for "Check my working". */
+  work: { line: string; task: string } | null;
+  used_ai: boolean;
+}
+
 export interface Question {
   id: string;
   status: QuestionStatus;
@@ -17,6 +36,8 @@ export interface Question {
   final_answer?: string | null;
   explanation?: string | null;
   error_message?: string | null;
+  level?: string | null;
+  answer?: Answer | null;
   reviewed: boolean;
   reviewed_at?: string | null;
   created_at?: string | null;

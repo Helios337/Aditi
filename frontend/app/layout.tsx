@@ -21,8 +21,8 @@ const kalam = Kalam({
 });
 
 export const metadata: Metadata = {
-  title: "Aditi: find the line where it went wrong",
-  description: "Aditi reads your maths working, finds the first step that breaks, and helps you fix it yourself.",
+  title: "Aditi: ask any question, from KG to JEE",
+  description: "Paste a question from any subject and class. Aditi answers it, checks the calculation a second way, explains it for your class, and then helps you do it yourself.",
 };
 
 export const viewport: Viewport = {

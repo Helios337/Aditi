@@ -31,18 +31,19 @@ def friendly_llm_error(exc: BaseException) -> str:
         )
     if is_rate_limit_error(exc):
         return (
-            "OpenRouter API rate limit reached. Wait 1-2 minutes, then upload the question again."
+            "OpenRouter API rate limit reached. Wait a minute, then ask again. "
+            "Free models also have a daily limit."
         )
     if "api key" in message:
         return "OpenRouter API key is missing or invalid. Check OPENROUTER_API_KEY in backend/.env."
-    return "The AI service could not process this image right now. Please try again in a minute."
+    return "The AI service could not answer right now. Please try again in a minute."
 
 
 async def call_with_rate_limit_retry(
     fn: Callable[[], T | Awaitable[T]],
     *,
     max_attempts: int = 3,
-    base_delay_seconds: float = 15.0,
+    base_delay_seconds: float = 4.0,
 ) -> T:
     last_error: Exception | None = None
 

@@ -12,14 +12,23 @@ class Settings(BaseSettings):
 
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api/v1/chat/completions"
-    openrouter_vision_model: str = "qwen/qwen2.5-vl-72b-instruct:free"
-    openrouter_text_model: str = "deepseek/deepseek-r1:free"
+    openrouter_vision_model: str = "openrouter/free"
+    openrouter_text_model: str = "openrouter/free"
     openrouter_site_url: str = "https://github.com/Helios337/Aditi"
     openrouter_site_name: str = "Aditi"
+
+    # Each question uses up to three AI calls, so open access has a daily limit.
+    guest_questions_per_day: int = 10
+    all_guests_questions_per_day: int = 200
+    user_questions_per_day: int = 50
 
     cors_origins: str = "http://localhost:3000"
     admin_emails: str = ""
     storage_bucket: str = "question-images"
+
+    @property
+    def ai_ready(self) -> bool:
+        return bool(self.openrouter_api_key) and not self.openrouter_api_key.startswith("your-")
 
     @property
     def cors_origin_list(self) -> list[str]:

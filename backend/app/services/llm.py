@@ -3,7 +3,7 @@ import json
 import re
 
 from app.config import get_settings
-from app.models import ProblemModel
+from app.models import ProblemModel, SolveResult
 from app.services.openrouter_client import openrouter_chat_completion
 from app.services.llm_utils import (
     LLMRateLimitError,
@@ -14,10 +14,10 @@ from app.services.llm_utils import (
 __all__ = [
     "LLMRateLimitError",
     "LLMServiceError",
-    "generate_explanation",
     "model_problem",
     "read_question",
     "read_working",
+    "write_lesson",
 ]
 
 READ_PROMPT = """Transcribe the exam question in this image. Return ONLY valid JSON:
@@ -42,16 +42,35 @@ Rules:
 - Write integrals as ∫ f(x) dx or ∫_0^1 f(x) dx. Leave out sentences and crossed-out work.
 """
 
-PLAN_PROMPT = """You turn a JEE maths question into a plan for a computer algebra system.
+LEVELS = {
+    "auto": "the class this question comes from. Work that out from the question",
+    "kg": "a child in kindergarten, aged 4 to 6. Use tiny sentences and things they can count or see",
+    "jee": "a student preparing for JEE. Be exact and quick, name the concept, and give the exam shortcut when there is one",
+    "neet": "a student preparing for NEET. Be exact, use NCERT terms, and say why the wrong options are wrong",
+}
+
+
+def describe_level(level: str) -> str:
+    if level in LEVELS:
+        return LEVELS[level]
+    age = int(level) + 5
+    style = ("Use short sentences and everyday objects. No algebra" if age <= 10 else
+             "Use simple words and explain each new term" if age <= 13 else
+             "Use the methods and terms of the school syllabus for that class")
+    return f"a student in Class {level} in India, about {age} years old. {style}"
+
+
+PLAN_PROMPT = """You solve school questions from kindergarten to JEE and NEET, in any subject.
+When a question can be calculated, you also write the calculation as a plan for a computer algebra system, which checks it.
 Return ONLY valid JSON:
 {
-  "subject": "math|physics|chemistry",
+  "subject": "maths|physics|chemistry|biology|english|history|... (one lower-case word)",
   "topic": "short topic label",
-  "question_type": "solve_equation|differentiate|integrate|limit|simplify|other",
+  "question_type": "calculate|explain|fact|other",
   "plan": [ step, ... ],
   "options": {"A": "value", "B": "value"},
-  "llm_answer": "your own answer, worked out separately, or null",
-  "needs_review_reason": "why a person should check this, or null"
+  "llm_answer": "your own answer, worked out separately. Short: the result only, or one or two sentences",
+  "needs_review_reason": "what is missing from the question, or null"
 }
 
 Each step is one of:
@@ -65,16 +84,45 @@ Each step is one of:
 {"op":"maximum"|"minimum","expr":"...","var":"x","lower":"0","upper":"2"}   ("report":"where" gives the point)
 {"op":"inequality","expr":"x^2-7x+10<=0","var":"x","pick":"count_integers"}
 {"op":"determinant","matrix":[["1","2"],["k","3"]]}
+{"op":"formula","expr":"u + a t","values":{"u":"5 m/s","a":"2 m/s^2","t":"3 s"},"unit":"m/s"}
+{"op":"balance","equation":"Fe + O2 -> Fe2O3"}   (optional "report":"O2" gives its number, "report":"sum" the total)
+{"op":"molar_mass","formula":"Ca(OH)2"}
 
 Rules:
 - At most 8 steps. A later step can use the result of step 1 as r_1, of step 2 as r_2, and so on.
+- Use "formula" for every physics or chemistry calculation. It checks the units, so:
+  give EVERY quantity in "values" with its unit, constants too: "g":"9.8 m/s^2", "R":"8.314 J/(mol K)".
+  Name values with one letter, or a form such as v_0 or m_1. Never use e or i as a name.
+  Pass on an earlier result as "v":"r_1". Give temperatures in K, never in °C. "unit" is the unit the answer needs, or "".
 - "pick" is optional: all, max, min, sum, product, count, count_integers, sum_integers.
 - Trigonometric equations need "lower" and "upper".
 - Extra conditions go in "equations" too, e.g. "x>0".
 - Plain ASCII maths only: ^ for powers, sqrt(), ln(), |x|, floor(), pi, e, i. log means natural log; use log_2(x) for other bases.
-- Write options as plain maths values. Use {} when there are none.
-- If the question cannot be written this way, use "plan": [] and give llm_answer.
-- If text is missing or a figure is needed, set needs_review_reason.
+- Angles are in radians. Write 30 degrees as pi/6.
+- If the question asks for several things, plan all of them. Give each step that answers a part a "label", e.g. "label":"distance".
+- Copy the options as they are written. Use {} when there are none.
+- If the question cannot be calculated (facts, reasons, essays, diagrams), use "plan": [] and give llm_answer.
+- For multiple choice, start llm_answer with the letter, such as "(B) 4".
+- Set needs_review_reason only when a figure, table or number is missing.
+"""
+
+LESSON_PROMPT = """You are Aditi, a kind and exact teacher. Teach the question to {level}.
+Return ONLY valid JSON:
+{{
+  "answer": "the final answer. Short: the result, or at most three sentences. For multiple choice start with the letter, such as (B)",
+  "hints": ["a nudge about how to start", "the idea or rule to use", "the first step, without the answer"],
+  "steps": [{{"text": "one small step", "why": "the reason for this step, in one sentence"}}],
+  "trap": "the mistake students most often make here, in one sentence",
+  "practice": "one new question of the same kind and difficulty, without its answer"
+}}
+
+Rules:
+- 2 to 8 steps. One idea in each. The last step reaches the answer.
+- No hint may give the answer away.
+- Match the words and methods to the student. Do not use methods that their class has not met.
+- Write in the language of the question.
+- Plain text. Write maths as x^2, sqrt(x), (a+b)/(c), pi, and chemistry as H2O, Fe^3+. No LaTeX, no Markdown.
+- If the question has more than one part, answer every part.
 """
 
 
@@ -110,7 +158,7 @@ def _confidence(data: dict) -> float:
 
 async def _ask_about_image(prompt: str, image_bytes: bytes, content_type: str) -> dict:
     settings = get_settings()
-    if not settings.openrouter_api_key:
+    if not settings.ai_ready:
         raise LLMServiceError("Photo reading is not set up. Add OPENROUTER_API_KEY to the backend settings.")
     data_url = _image_data_url(image_bytes, content_type)
 
@@ -143,12 +191,12 @@ async def read_working(image_bytes: bytes, content_type: str) -> tuple[list[str]
     return clean[:20], _confidence(data) if clean else 0.0
 
 
-async def model_problem(question: str, feedback: str | None = None) -> ProblemModel:
+async def model_problem(question: str, level: str = "auto", feedback: str | None = None) -> ProblemModel:
     """Turn question text into a solver plan. ``feedback`` reports why the last plan failed."""
     settings = get_settings()
-    if not settings.openrouter_api_key:
+    if not settings.ai_ready:
         raise LLMServiceError("Question solving is not set up. Add OPENROUTER_API_KEY to the backend settings.")
-    content = f"Question:\n{question}"
+    content = f"The student is {describe_level(level)}.\n\nQuestion:\n{question}"
     if feedback:
         content += f"\n\nYour last plan failed with: {feedback}\nReturn a corrected plan."
 
@@ -169,8 +217,8 @@ async def model_problem(question: str, feedback: str | None = None) -> ProblemMo
         return str(value).strip() or None if value not in (None, "null") else None
 
     return ProblemModel(
-        subject=text("subject") or "math",
-        topic=text("topic") or "unknown",
+        subject=(text("subject") or "general").lower()[:40],
+        topic=(text("topic") or "Question")[:80],
         question_type=text("question_type") or "other",
         plan=[s for s in plan if isinstance(s, dict)] if isinstance(plan, list) else [],
         options={str(k): str(v) for k, v in options.items()} if isinstance(options, dict) else {},
@@ -179,42 +227,38 @@ async def model_problem(question: str, feedback: str | None = None) -> ProblemMo
     )
 
 
-async def generate_explanation(
-    ocr_text: str,
-    problem: ProblemModel,
-    final_answer: str | None,
-    solve_steps: list[str],
-    confidence_flag: str,
-) -> str:
+async def write_lesson(question: str, level: str, problem: ProblemModel, result: SolveResult) -> dict:
+    """Answer, hints and steps for the student. An unchecked first answer is not shown to the model."""
     settings = get_settings()
-    if not settings.openrouter_api_key:
-        steps = "\n".join(f"- {step}" for step in solve_steps)
-        return f"Verified answer: {final_answer}\n\nSteps:\n{steps}"
-
-    prompt = f"""Write a clear JEE-style explanation for a student.
-
-OCR question:
-{ocr_text}
-
-Topic: {problem.topic} ({problem.question_type})
-Confidence flag: {confidence_flag}
-Final answer: {final_answer or "None — do not state a bare final numeric answer"}
-
-Solver steps:
-{chr(10).join(solve_steps)}
-
-Rules:
-- Ground the explanation ONLY in the solver steps above.
-- If confidence_flag is needs_review, explain the approach but do NOT present an unverified final answer as certain.
-- If confidence_flag is unverified, clearly say the answer was not independently verified.
-- Use short numbered steps suitable for exam prep.
-"""
+    content = f"Question:\n{question}"
+    if result.verified:
+        content += (f"\n\nA calculation gave this answer, and it was checked: {result.final_answer}\n"
+                    + "\n".join(result.solve_steps)
+                    + "\nYour steps should reach it. If you are sure that it does not answer the question, "
+                      "give your own answer instead.")
 
     def _call() -> str:
         return openrouter_chat_completion(
             model=settings.openrouter_text_model,
-            messages=[{"role": "user", "content": prompt}],
+            messages=[{"role": "system", "content": LESSON_PROMPT.format(level=describe_level(level))},
+                      {"role": "user", "content": content}],
+            json_mode=True,
             temperature=0.3,
         )
 
-    return (await call_with_rate_limit_retry(_call)).strip()
+    data = _extract_json(await call_with_rate_limit_retry(_call))
+
+    def text(value, limit: int = 1500) -> str | None:
+        return str(value).strip()[:limit] or None if isinstance(value, (str, int, float)) and value != "null" else None
+
+    steps = []
+    for item in data.get("steps") if isinstance(data.get("steps"), list) else []:
+        body = text(item.get("text")) if isinstance(item, dict) else text(item)
+        if body:
+            steps.append({"text": body, "why": (text(item.get("why")) if isinstance(item, dict) else None) or ""})
+    hints = [h for h in map(text, data.get("hints") if isinstance(data.get("hints"), list) else []) if h]
+    answer = text(data.get("answer"))
+    if not answer or not steps:
+        raise LLMServiceError("The AI service returned an incomplete reply. Please try again.")
+    return {"answer": answer, "hints": hints[:3], "steps": steps[:12], "trap": text(data.get("trap")),
+            "practice": text(data.get("practice"))}

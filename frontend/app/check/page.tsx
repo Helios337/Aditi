@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 import { Aditi, type Mood } from "@/components/Aditi";
 import { Confetti } from "@/components/Confetti";
@@ -48,9 +49,20 @@ function headline(report: CheckReport): string {
 }
 
 export default function CheckPage() {
+  return (
+    <Suspense fallback={<div className="field field-marigold min-h-dvh" />}>
+      <Check />
+    </Suspense>
+  );
+}
+
+function Check() {
   const { token, email } = useToken();
-  const [text, setText] = useState("");
-  const [task, setTask] = useState("auto");
+  // "Try it yourself" on an answer opens this page with the question already on line 1.
+  const given = useSearchParams();
+  const line = given.get("line");
+  const [text, setText] = useState(line ? line + "\n" : "");
+  const [task, setTask] = useState(TASKS.some((option) => option.value === given.get("task")) ? given.get("task")! : "auto");
   const [report, setReport] = useState<CheckReport | null>(null);
   const [showWhy, setShowWhy] = useState(false);
   const [busy, setBusy] = useState<"check" | "photo" | null>(null);
@@ -134,13 +146,14 @@ export default function CheckPage() {
         : report || message
           ? "thinking"
           : "happy";
+  const opening = line ? "Now you try. Write your steps under the question." : "Show me your steps. I will read them one line at a time.";
   const says = busy
     ? busy === "photo"
       ? "Reading your page…"
       : "Reading your steps…"
     : report
       ? headline(report)
-      : (message ?? "Show me your steps. I will read them one line at a time.");
+      : (message ?? opening);
 
   return (
     <div className="field field-marigold min-h-dvh overflow-x-clip pb-24">

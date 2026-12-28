@@ -1,12 +1,13 @@
-from typing import Annotated
-from uuid import UUID, uuid4
+"""A student's earlier questions. New ones are asked in ``ask.py``."""
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException
 
 from app.auth import AuthUser, get_current_user
 from app.config import get_settings
-from app.models import QuestionCreateResponse, QuestionResponse
-from app.services.pipeline import process_question
+from app.models import QuestionResponse
 from app.services.supabase_client import get_supabase
 
 router = APIRouter(prefix="/questions", tags=["questions"])
@@ -43,52 +44,11 @@ def _row_to_response(row: dict) -> QuestionResponse:
         error_message=row.get("error_message"),
         reviewed=row.get("reviewed", False),
         reviewed_at=row.get("reviewed_at"),
+        level=row.get("level"),
+        answer=row.get("answer"),
         created_at=row.get("created_at"),
         updated_at=row.get("updated_at"),
     )
-
-
-@router.post("", response_model=QuestionCreateResponse, status_code=status.HTTP_202_ACCEPTED)
-async def create_question(
-    background_tasks: BackgroundTasks,
-    user: Annotated[AuthUser, Depends(get_current_user)],
-    image: UploadFile = File(...),
-) -> QuestionCreateResponse:
-    if not image.content_type or not image.content_type.startswith("image/"):
-        raise HTTPException(status_code=400, detail="Upload must be an image")
-
-    image_bytes = await image.read()
-    if len(image_bytes) == 0:
-        raise HTTPException(status_code=400, detail="Empty image upload")
-    if len(image_bytes) > 10 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="Image must be under 10MB")
-
-    question_id = uuid4()
-    extension = (image.filename or "upload.jpg").split(".")[-1].lower()
-    if extension not in {"jpg", "jpeg", "png", "webp"}:
-        extension = "jpg"
-    storage_path = f"{user.user_id}/{question_id}.{extension}"
-
-    settings = get_settings()
-    supabase = get_supabase()
-    supabase.storage.from_(settings.storage_bucket).upload(
-        storage_path,
-        image_bytes,
-        {"content-type": image.content_type, "upsert": "true"},
-    )
-
-    supabase.table("questions").insert(
-        {
-            "id": str(question_id),
-            "student_id": user.user_id,
-            "image_url": storage_path,
-            "status": "pending",
-            "confidence_flag": "needs_review",
-        }
-    ).execute()
-
-    background_tasks.add_task(process_question, question_id, image_bytes, image.content_type)
-    return QuestionCreateResponse(id=question_id, status="pending")
 
 
 @router.get("/{question_id}", response_model=QuestionResponse)

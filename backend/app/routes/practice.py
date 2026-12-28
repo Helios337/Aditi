@@ -12,14 +12,13 @@ from app.mathcore.misconceptions import CATALOGUE
 from app.mathcore.parser import MathParseError
 from app.mathcore.teach import LEVELS, build, check_fix, new_puzzle, practice_for, reasons
 from app.models import CheckRequest, TeachAnswer
+from app.routes.images import read_image
 from app.services.llm import LLMRateLimitError, LLMServiceError, read_working
 from app.services.supabase_client import get_supabase
 from app.services.worker import MathTimeout, run_math
 
 logger = logging.getLogger("aditi.practice")
 router = APIRouter(tags=["practice"])
-
-MAX_IMAGE_BYTES = 10 * 1024 * 1024
 
 
 async def _maths(function, *args):
@@ -64,11 +63,7 @@ async def read_photo(
     image: UploadFile = File(...),
 ) -> dict:
     """Signed-in only, because each photo costs a call to the AI model."""
-    if not (image.content_type or "").startswith("image/"):
-        raise HTTPException(status_code=400, detail="Upload must be an image")
-    data = await image.read(MAX_IMAGE_BYTES + 1)
-    if not data or len(data) > MAX_IMAGE_BYTES:
-        raise HTTPException(status_code=400, detail="Image must be under 10MB and not empty")
+    data = await read_image(image)
     try:
         lines, confidence = await read_working(data, image.content_type)
     except (LLMServiceError, LLMRateLimitError) as exc:

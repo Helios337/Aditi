@@ -27,11 +27,11 @@ export default function LoginPage() {
           <Aditi mood="thinking" className="mb-4 w-44" />
           <h1 className="text-4xl sm:text-5xl">Accounts are not set up here</h1>
           <p className="mt-3 text-lg">
-            This copy of Aditi runs without a database. Check my working, Teach Aditi and the sample class all work
-            without an account.
+            This copy of Aditi runs without a database, so it cannot keep your questions. You can still ask them, check
+            your working, teach Aditi and open the sample class.
           </p>
-          <Link href="/check" className="key key-marigold mt-6">
-            Check my working
+          <Link href="/" className="key key-marigold mt-6">
+            Ask a question
           </Link>
         </main>
       )}

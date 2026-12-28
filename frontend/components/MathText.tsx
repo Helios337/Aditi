@@ -22,6 +22,7 @@ function tidy(text: string): string {
     .replace(/\bsqrt\b/g, "√")
     .replace(/\bint\b/g, "∫")
     .replace(/\bpi\b/g, "π")
+    .replace(/->/g, "→")
     .replace(/<=/g, "≤")
     .replace(/>=/g, "≥")
     .replace(/\s*\*\s*/g, "·")
@@ -52,7 +53,26 @@ function render(text: string): ReactNode[] {
   return out;
 }
 
+/** Fe2O3 -> Fe_2O_3 and Fe^3+ -> Fe^(3+), so that the numbers are set small. */
+function markFormulas(text: string): string {
+  return text
+    .replace(/\^(\d*[+-])(?!\d)/g, "^($1)")
+    .replace(/(?<![A-Za-z])(?:[A-Z][a-z]?\d*|[([](?:[A-Z][a-z]?\d*)+[)\]]\d*)+(?![a-z])/g, (formula) =>
+      formula.replace(/([A-Za-z)\]])(\d+)/g, "$1_$2")
+    );
+}
+
 /** Typed maths such as x^2 and sqrt(x), shown the way it is written by hand. */
-export function MathText({ children }: { children: string }) {
-  return <span>{render(children)}</span>;
+export function MathText({ children, chemistry = false }: { children: string; chemistry?: boolean }) {
+  return <span>{render(chemistry ? markFormulas(children) : children)}</span>;
+}
+
+/** Sentences that hold maths. Hyphens between letters stay hyphens. */
+export function Prose({ children, chemistry = false }: { children: string; chemistry?: boolean }) {
+  const text = children.replace(/\*\*/g, "").replace(/(?<=[A-Za-z]{2})-(?=[A-Za-z]{2})/g, "\u2010");
+  return (
+    <span className="whitespace-pre-line">
+      <MathText chemistry={chemistry}>{text}</MathText>
+    </span>
+  );
 }

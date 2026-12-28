@@ -1,4 +1,4 @@
-"""The API with a fake database and a fake AI model."""
+"""The practice, class and sign-in routes, with a fake database."""
 
 import asyncio
 import json
@@ -12,7 +12,7 @@ from app import auth
 from app.main import app
 from app.mathcore.teach import build
 from app.routes import classes, practice
-from app.services import llm, pipeline, worker
+from app.services import worker
 
 
 class FakeTable:
@@ -81,7 +81,7 @@ def client():
 @pytest.fixture(autouse=True)
 def database(monkeypatch):
     fake = FakeSupabase()
-    for module in (auth, classes, practice, pipeline):
+    for module in (auth, classes, practice):
         monkeypatch.setattr(module, "get_supabase", lambda: fake)
     return fake
 
@@ -163,43 +163,6 @@ def test_photo_reading_needs_an_account(client):
     files = {"image": ("a.png", b"x", "image/png")}
     assert client.post("/api/read-working", files=files).status_code == 401
     assert client.post("/api/read-working", files=files, headers=as_user("student")).status_code == 503  # no AI key
-
-
-def _fake_model(monkeypatch, replies):
-    monkeypatch.setattr(llm, "get_settings", lambda: SimpleNamespace(
-        openrouter_api_key="k", openrouter_vision_model="v", openrouter_text_model="t"))
-    calls = iter(replies)
-    monkeypatch.setattr(llm, "openrouter_chat_completion", lambda **_: next(calls))
-
-
-def _run_question(database):
-    qid = uuid4()
-    database.tables["questions"] = [{"id": str(qid)}]
-    asyncio.run(pipeline.process_question(qid, b"img", "image/png"))
-    worker.stop_workers()
-    return database.tables["questions"][0]
-
-
-def test_photo_question_from_reading_to_answer(monkeypatch, database):
-    good = {"topic": "Limits", "question_type": "limit", "options": {"A": "2", "B": "4"},
-            "plan": [{"op": "limit", "expr": "(x^2-4)/(x-2)", "point": "2"}]}
-    _fake_model(monkeypatch, [
-        json.dumps({"text": "Find the limit", "confidence": 0.95}),
-        json.dumps({**good, "plan": [{"op": "limit", "expr": "(x^2-4"}]}),  # first plan is broken
-        json.dumps(good),  # and is repaired with the error as feedback
-        "1. Factorise. 2. Cancel.",
-    ])
-    row = _run_question(database)
-    assert (row["status"], row["confidence_flag"], row["final_answer"]) == ("completed", "verified", "(B) 4")
-
-
-def test_blurry_photo_does_not_show_an_answer(monkeypatch, database):
-    _fake_model(monkeypatch, [
-        json.dumps({"text": "Find 1+1", "confidence": 0.3}),
-        json.dumps({"plan": [{"op": "evaluate", "expr": "1+1"}]}), "Explanation",
-    ])
-    row = _run_question(database)
-    assert (row["confidence_flag"], row["final_answer"], row["verified"]) == ("needs_review", None, False)
 
 
 def test_slow_maths_is_stopped(monkeypatch):

@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { Header } from "@/components/Header";
+import { Ask } from "@/components/Ask";
 import { MarbleRun } from "@/components/MarbleRun";
 import { MathText } from "@/components/MathText";
 import { MiniTeach } from "@/components/MiniTeach";
@@ -14,38 +14,50 @@ const SHARED = [
 ];
 const CLASS_SIZE = 12;
 
-const TOPICS = [
-  { name: "Equations", sample: "sqrt(x + 2) = x" },
-  { name: "Inequalities", sample: "(x + 1)/(x - 2) > 2" },
-  { name: "Derivatives", sample: "y = x^2 sin(x)" },
-  { name: "Integrals", sample: "∫_0^2 |x - 1| dx" },
-  { name: "Limits", sample: "lim x→0 sin(3x)/x" },
-  { name: "Logarithms", sample: "ln(x) + ln(x + 3) = ln(28)" },
-  { name: "Trigonometry", sample: "cos(2x) + 5sin^2(x)" },
-  { name: "Maxima, series and determinants", sample: "max of x^3 - 3x on [0, 2]" },
+// What stands behind an answer, by kind of question.
+const CHECKS = [
+  { kind: "Maths", sample: "x^2 - 5x + 6 = 0", how: "Algebra software solves it, and a second method has to agree." },
+  { kind: "Physics", sample: "v = u + at", how: "The numbers are worked out with their units. A formula with the wrong units is refused." },
+  { kind: "Chemistry", sample: "4Fe + 3O2 -> 2Fe2O3", how: "Every atom is counted on both sides of the equation." },
+  { kind: "Biology, English and the rest", sample: "Why are leaves green?", how: "No calculation can check these. Aditi tells you so, and says when two attempts disagree." },
 ];
 
 export default function Home() {
   return (
     <main>
+      <Ask />
+
+      <section className="field field-paper">
+        <div className="mx-auto max-w-6xl px-4 py-16 lg:py-20">
+          <h2 className="max-w-[44rem] text-4xl sm:text-5xl">She tells you how sure she is.</h2>
+          <p className="mt-4 max-w-[40rem] text-lg text-muted">
+            A chatbot sounds just as sure when it is wrong. Aditi marks each answer as checked or not checked.
+          </p>
+          <ul className="mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2">
+            {CHECKS.map((check) => (
+              <li key={check.kind}>
+                <p className="font-hand text-2xl text-pen">
+                  <MathText chemistry={check.kind === "Chemistry"}>{check.sample}</MathText>
+                </p>
+                <p className="mt-2 text-lg font-semibold">{check.kind}</p>
+                <p className="mt-1 max-w-[30rem] text-muted">{check.how}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
       <div className="field field-marigold relative overflow-hidden">
-        <Header />
-        <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-6 pb-24 lg:grid-cols-[1fr_1.05fr] lg:pt-2">
+        <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-16 pb-24 lg:grid-cols-[1fr_1.05fr]">
           <div>
-            <h1 className="rise text-[2.75rem] sm:text-6xl">Find the line where it went wrong.</h1>
-            <p className="rise mt-5 max-w-[34rem] text-lg" style={{ "--wait": "90ms" } as React.CSSProperties}>
-              An answer key only tells you that you are wrong. Aditi checks every step of your maths, shows you the one
-              that broke, and lets you fix it yourself.
+            <h2 className="text-4xl sm:text-5xl">Did it yourself and got it wrong?</h2>
+            <p className="mt-5 max-w-[34rem] text-lg">
+              Show Aditi your maths steps. She finds the first line that broke, asks a question that helps, and lets you
+              fix it yourself.
             </p>
-            <div className="rise mt-8 flex flex-wrap gap-4" style={{ "--wait": "180ms" } as React.CSSProperties}>
-              <Link href="/check" className="key text-lg">
-                Check my working
-              </Link>
-              <Link href="/teach" className="key key-white text-lg">
-                Teach Aditi
-              </Link>
-            </div>
-            <p className="mt-5">No account needed. Type your steps and go.</p>
+            <Link href="/check" className="key mt-8 text-lg">
+              Check my working
+            </Link>
           </div>
           <MarbleRun />
         </section>
@@ -68,12 +80,12 @@ export default function Home() {
             <MiniTeach />
           </div>
           <Link href="/teach" className="key key-marigold mt-10 text-lg">
-            Teach her JEE problems
+            Teach Aditi
           </Link>
         </div>
       </section>
 
-      <section className="field field-board">
+      <section className="field field-board pb-20 lg:pb-0">
         <div className="mx-auto grid max-w-6xl items-center gap-x-14 gap-y-10 px-4 py-16 lg:grid-cols-[1fr_1.2fr] lg:py-20">
           <div>
             <h2 className="text-4xl sm:text-5xl">Teachers see what the whole class missed.</h2>
@@ -102,37 +114,6 @@ export default function Home() {
             </ul>
             <p className="mt-4 text-[0.95rem]">Sample class with invented students.</p>
           </div>
-        </div>
-      </section>
-
-      <section className="field field-paper">
-        <div className="mx-auto max-w-6xl px-4 py-16 lg:py-20">
-          <div className="grid gap-x-14 gap-y-4 lg:grid-cols-2">
-            <h2 className="text-4xl sm:text-5xl">Checked by algebra, not guessed by AI.</h2>
-            <p className="max-w-[38rem] text-lg text-muted">
-              Algebra software compares each line with the one before it, so no AI model judges your work. When Aditi says
-              a step is wrong, she can usually show you a number that proves it. When she cannot check a line, she says so.
-            </p>
-          </div>
-          <ul className="mt-12 grid gap-x-8 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
-            {TOPICS.map((topic) => (
-              <li key={topic.name}>
-                <p className="font-hand text-2xl text-pen">
-                  <MathText>{topic.sample}</MathText>
-                </p>
-                <p className="mt-1 font-semibold">{topic.name}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section aria-label="Start" className="field field-marigold pb-20 sm:pb-0">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-4 py-10">
-          <p className="font-display text-3xl font-bold">Got a page that went wrong?</p>
-          <Link href="/check" className="key text-lg">
-            Check my working
-          </Link>
         </div>
       </section>
     </main>
