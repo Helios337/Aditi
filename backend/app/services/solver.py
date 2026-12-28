@@ -1,143 +1,51 @@
-from sympy import (
-    Eq,
-    diff,
-    integrate,
-    limit,
-    parse_expr,
-    simplify,
-    solve,
-    sympify,
-)
-from sympy.parsing.sympy_parser import (
-    convert_xor,
-    implicit_multiplication_application,
-    standard_transformations,
-)
+"""Decide what may be shown as the answer to a question, and how sure we are."""
 
+from app.mathcore import compare as cmp
+from app.mathcore.parser import MathParseError, parse_sympy
+from app.mathcore.plan import PlanError, match_option, run_plan
 from app.models import ProblemModel, SolveResult
-from app.services.ocr import normalize_for_sympy
-
-TRANSFORMATIONS = standard_transformations + (implicit_multiplication_application, convert_xor)
 
 
-def _parse_expression(expression: str, variable: str):
-    normalized = normalize_for_sympy(expression)
-    local_dict = {variable: sympify(variable)}
+def _agrees(value, text: str) -> bool | None:
+    """Does the model's own answer match? None when it cannot be compared."""
     try:
-        return parse_expr(normalized, transformations=TRANSFORMATIONS, local_dict=local_dict)
-    except Exception:
-        return sympify(normalized, locals=local_dict)
+        wanted = [parse_sympy(part.split("=")[-1]) for part in text.split(",")]
+        mine = value if isinstance(value, list) else [value]
+        if any(not hasattr(m, "free_symbols") or not hasattr(m, "is_number") for m in mine):
+            return None
+        return len(mine) == len(wanted) and all(
+            any(cmp.compare_expressions(m, w)[0] for w in wanted) for m in mine)
+    except (MathParseError, cmp.CannotCheck, TypeError, AttributeError, ValueError):
+        return None
 
 
 def solve_problem(problem: ProblemModel) -> SolveResult:
-    if not problem.sympy_expression:
-        if problem.llm_answer:
-            return SolveResult(
-                solver_used="llm_only",
-                verified=False,
-                confidence_flag="unverified",
-                final_answer=problem.llm_answer,
-                solve_steps=["Problem could not be parsed for SymPy.", "Using LLM-proposed answer only."],
-                verification_notes="Not independently verified by SymPy.",
-            )
-        return SolveResult(
-            solver_used="llm_only",
-            verified=False,
-            confidence_flag="needs_review",
-            final_answer=None,
-            solve_steps=["No SymPy expression available."],
-            verification_notes=problem.needs_review_reason or "Manual review required.",
-        )
-
-    variable = problem.sympy_variable or "x"
-    steps: list[str] = []
+    if not problem.plan:
+        return _without_solver(problem, "This question could not be written as a calculation.")
     try:
-        expr = _parse_expression(problem.sympy_expression, variable)
-        steps.append(f"Parsed expression: {expr}")
+        result = run_plan(problem.plan)
+    except (PlanError, MathParseError, cmp.CannotCheck) as exc:
+        return _without_solver(problem, str(exc), failed=True)
+    except Exception as exc:  # SymPy raises many kinds of error on unusual input
+        return _without_solver(problem, f"The solver stopped: {type(exc).__name__}", failed=True)
 
-        qtype = problem.question_type.lower()
-        var = sympify(variable)
-
-        if qtype in {"solve_equation", "equation", "other"} and isinstance(expr, Eq):
-            solutions = solve(expr, var)
-            steps.append(f"Solved equation for {variable}: {solutions}")
-            final = ", ".join(str(s) for s in solutions) if solutions else None
-        elif qtype == "differentiate":
-            result = diff(expr, var)
-            steps.append(f"Derivative: {result}")
-            final = str(simplify(result))
-        elif qtype == "integrate":
-            result = integrate(expr, var)
-            steps.append(f"Integral: {result}")
-            final = str(simplify(result))
-        elif qtype == "limit":
-            result = limit(expr, var, 0)
-            steps.append(f"Limit: {result}")
-            final = str(simplify(result))
-        elif qtype == "simplify":
-            result = simplify(expr)
-            steps.append(f"Simplified: {result}")
-            final = str(result)
-        else:
-            if isinstance(expr, Eq):
-                solutions = solve(expr, var)
-                steps.append(f"Solved for {variable}: {solutions}")
-                final = ", ".join(str(s) for s in solutions) if solutions else None
-            else:
-                result = simplify(expr)
-                steps.append(f"Evaluated: {result}")
-                final = str(result)
-
-        if final is None:
-            return SolveResult(
-                solver_used="sympy",
-                verified=False,
-                confidence_flag="needs_review",
-                final_answer=None,
-                solve_steps=steps,
-                verification_notes="SymPy did not find a closed-form solution.",
-            )
-
-        verified = _verify_answer(expr, var, final, qtype)
-        confidence_flag = "verified" if verified else "needs_review"
-        return SolveResult(
-            solver_used="sympy",
-            verified=verified,
-            confidence_flag=confidence_flag,
-            final_answer=final,
-            solve_steps=steps,
-            verification_notes=None if verified else "SymPy result failed verification checks.",
-        )
-    except Exception as exc:
-        if problem.llm_answer:
-            return SolveResult(
-                solver_used="llm_only",
-                verified=False,
-                confidence_flag="unverified",
-                final_answer=problem.llm_answer,
-                solve_steps=steps + [f"SymPy error: {exc}"],
-                verification_notes="SymPy failed; using LLM-proposed answer.",
-            )
-        return SolveResult(
-            solver_used="sympy",
-            verified=False,
-            confidence_flag="needs_review",
-            final_answer=None,
-            solve_steps=steps + [f"SymPy error: {exc}"],
-            verification_notes=str(exc),
-        )
+    answer, notes, flag = result.text, None, "verified" if result.verified else "unverified"
+    letter, comparable = match_option(result.value, problem.options) if problem.options else (None, False)
+    if letter:
+        answer = f"({letter}) {result.text}"
+    elif comparable:
+        flag, notes = "needs_review", "The calculated answer is not one of the options."
+    elif problem.llm_answer and _agrees(result.value, problem.llm_answer) is False:
+        flag, notes = "needs_review", "The calculation and the AI's own answer disagree."
+    if flag == "unverified":
+        notes = "The result could not be checked a second way."
+    return SolveResult(solver_used="sympy", verified=flag == "verified", confidence_flag=flag,
+                       final_answer=answer, solve_steps=result.log, verification_notes=notes)
 
 
-def _verify_answer(expr, var, final_answer: str, question_type: str) -> bool:
-    try:
-        answer = sympify(final_answer)
-        qtype = question_type.lower()
-        if qtype in {"differentiate", "integrate", "limit", "simplify"}:
-            return True
-        if isinstance(expr, Eq):
-            lhs = expr.lhs.subs(var, answer)
-            rhs = expr.rhs.subs(var, answer)
-            return simplify(lhs - rhs) == 0
-        return True
-    except Exception:
-        return False
+def _without_solver(problem: ProblemModel, reason: str, failed: bool = False) -> SolveResult:
+    return SolveResult(
+        solver_used="llm_only", verified=False,
+        confidence_flag="unverified" if problem.llm_answer else "needs_review",
+        final_answer=problem.llm_answer, solve_steps=[reason],
+        verification_notes="Not checked by the solver.", plan_error=reason if failed else None)

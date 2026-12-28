@@ -41,10 +41,10 @@ export function QuestionUpload({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
-      <h2 className="text-lg font-semibold text-zinc-900">Upload a question</h2>
-      <p className="mt-1 text-sm text-zinc-500">
-        Snap or upload a JEE math question. ADITI will OCR, solve with SymPy, and explain.
+    <form onSubmit={handleSubmit} className="rounded-2xl border border-rule bg-white p-6 shadow-sm">
+      <h2 className="text-lg font-semibold text-ink">Upload a question</h2>
+      <p className="mt-1 text-sm text-muted">
+        Photograph a JEE maths question. Aditi reads it, solves it, checks the calculation a second way and explains it.
       </p>
 
       <div className="mt-5 flex flex-col gap-4">
@@ -52,17 +52,17 @@ export function QuestionUpload({
           type="file"
           accept="image/*"
           onChange={(event) => handleFileChange(event.target.files?.[0] ?? null)}
-          className="block w-full text-sm text-zinc-600 file:mr-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-indigo-700 hover:file:bg-indigo-100"
+          className="block w-full text-sm text-muted file:mr-4 file:rounded-lg file:border-0 file:bg-desk file:px-4 file:py-2 file:text-sm file:font-medium file:text-pen hover:file:bg-rule"
         />
         {preview ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={preview} alt="Preview" className="max-h-64 rounded-xl border border-zinc-200 object-contain" />
+          <img src={preview} alt="Preview" className="max-h-64 rounded-xl border border-rule object-contain" />
         ) : null}
         {error ? <p className="text-sm text-rose-600">{error}</p> : null}
         <button
           type="submit"
           disabled={!file || loading}
-          className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center justify-center rounded-xl bg-pen px-4 py-2.5 text-sm font-medium text-white hover:bg-ink disabled:cursor-not-allowed disabled:opacity-50"
         >
           {loading ? "Uploading..." : "Submit question"}
         </button>

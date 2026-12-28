@@ -57,22 +57,15 @@ class ReviewUpdate(BaseModel):
 
 
 class ProblemModel(BaseModel):
-    subject: str = Field(description="math, physics, or chemistry")
-    topic: str = Field(description="e.g. calculus, algebra, kinematics")
-    question_type: str = Field(description="e.g. solve_equation, differentiate, integrate")
-    sympy_expression: str | None = Field(
-        default=None,
-        description="LaTeX or plain expression SymPy can parse, or null if not applicable",
-    )
-    sympy_variable: str = Field(default="x", description="Primary variable to solve for")
-    llm_answer: str | None = Field(
-        default=None,
-        description="LLM's proposed answer when SymPy cannot handle the problem",
-    )
-    needs_review_reason: str | None = Field(
-        default=None,
-        description="Why manual review may be needed",
-    )
+    """A question as the text model understood it, with a plan for the solver."""
+
+    subject: str = "math"
+    topic: str = "unknown"
+    question_type: str = "other"
+    plan: list[dict] = Field(default_factory=list, description="Steps for app.mathcore.plan.run_plan")
+    options: dict[str, str] = Field(default_factory=dict, description="Multiple-choice options by letter")
+    llm_answer: str | None = Field(default=None, description="The model's own answer, used as a cross-check")
+    needs_review_reason: str | None = None
 
 
 class SolveResult(BaseModel):
@@ -82,3 +75,25 @@ class SolveResult(BaseModel):
     final_answer: str | None
     solve_steps: list[str] = Field(default_factory=list)
     verification_notes: str | None = None
+    plan_error: str | None = None
+
+
+class CheckRequest(BaseModel):
+    lines: list[str] = Field(min_length=2, max_length=20)
+    task: Literal["auto", "solve", "simplify", "differentiate", "integrate"] = "auto"
+
+
+class TeachAnswer(BaseModel):
+    id: str = Field(max_length=60)
+    line: int = Field(ge=1, le=20)
+    reason: str | None = Field(default=None, max_length=60)
+    fix: str | None = Field(default=None, max_length=400)
+
+
+class ClassCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+
+class ClassJoin(BaseModel):
+    code: str = Field(min_length=4, max_length=12)
+    display_name: str = Field(min_length=1, max_length=40)

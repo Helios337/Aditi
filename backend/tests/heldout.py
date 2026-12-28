@@ -1,0 +1,41 @@
+"""Worked solutions written after the rules, in rougher student notation.
+
+(lines, first wrong line or None, misconception id or None)
+"""
+
+HELD_OUT = [
+    (["2x² − 8 = 0", "=> 2x² = 8", "=> x² = 4", "=> x = ±2"], None, None),
+    (["2x² − 8 = 0", "⇒ x² = 4", "⇒ x = 2"], 3, "dropped_negative_root"),
+    (["x^2 - 7x + 12 = 0", "x^2 - 3x - 4x + 12 = 0", "x(x-3) - 4(x-3) = 0", "(x-3)(x-4) = 0", "x = 3, 4"], None, None),
+    (["x^2 - 7x + 12 = 0", "x^2 - 3x - 4x + 12 = 0", "x(x-3) - 4(x+3) = 0", "x = 3, 4"], 3, None),
+    (["3(x-2) - 2(x+1) = 4", "3x - 6 - 2x + 2 = 4", "x - 4 = 4", "x = 8"], 2, "sign_distribution"),
+    (["5x - 3 = 2x + 9", "5x + 2x = 9 + 3", "7x = 12", "x = 12/7"], 2, "sign_transpose"),
+    (["(x-2)(x+5) = 0", "x = 2 or x = -5"], None, None),
+    (["(x-2)(x+5) = 8", "x - 2 = 8 or x + 5 = 8", "x = 10 or x = 3"], 2, None),
+    (["x(x-3) = 2(x-3)", "x = 2"], 2, "lost_root_division"),
+    (["2sin(x)cos(x) = cos(x)", "2sin(x) = 1", "sin(x) = 1/2"], 2, "lost_root_division"),
+    (["|x - 3| = 5", "x - 3 = 5 or x - 3 = -5", "x = 8 or x = -2"], None, None),
+    (["|x - 3| = 5", "x - 3 = 5", "x = 8"], 2, "abs_ignored"),
+    (["4 - 3x >= 10", "-3x >= 6", "x >= -2"], 3, "inequality_flip"),
+    (["x^2 > 16", "x > 4"], 2, "inequality_square"),
+    (["x^2 > 16", "x > 4 or x < -4"], None, None),
+    (["\\frac{x+1}{2} = \\frac{x-1}{3}", "3(x+1) = 2(x-1)", "3x + 3 = 2x - 2", "x = -5"], None, None),
+    (["\\frac{x+1}{2} = \\frac{x-1}{3}", "3x + 1 = 2x - 1", "x = -2"], 2, "partial_distribution"),
+    (["2^(x+1) = 16", "x + 1 = 4", "x = 3"], None, None),
+    (["log_2(x) + log_2(x-2) = 3", "x(x-2) = 8", "x^2 - 2x - 8 = 0", "x = 4 or x = -2", "x = 4"], None, None),
+    (["y = e^(3x) cos(x)", "dy/dx = 3e^(3x) cos(x) - e^(3x) sin(x)"], None, None),
+    (["y = e^(3x) cos(x)", "dy/dx = e^(3x) cos(x) - e^(3x) sin(x)"], 2, "chain_rule"),
+    (["y = ln(x^2 + 1)", "dy/dx = 1/(x^2+1)"], 2, "chain_rule"),
+    (["y = cos(x)", "dy/dx = sin(x)"], 2, "trig_derivative_sign"),
+    (["f(x) = (x^2+1)/x", "f'(x) = (2x*x - (x^2+1))/x^2", "f'(x) = (x^2 - 1)/x^2", "f'(x) = 1 - 1/x^2"], None, None),
+    (["∫(2x+1)^3 dx", "(2x+1)^4/4 + C"], 2, "inner_constant"),
+    (["∫(2x+1)^3 dx", "(2x+1)^4/8 + C"], None, None),
+    (["∫x ln(x) dx", "x^2/2 ln(x) - ∫x/2 dx", "x^2/2 ln(x) - x^2/4 + C"], None, None),
+    (["∫_1^2 3x^2 dx", "[x^3]_1^2", "1 - 8", "-7"], 3, "limits_order"),
+    (["∫_1^2 3x^2 dx", "[x^3]_1^2", "8 - 1", "7"], None, None),
+    (["1/(x-1) - 1/(x+1)", "(x+1-x-1)/(x^2-1)", "0"], 2, None),
+    (["1/(x-1) - 1/(x+1)", "(x+1-x+1)/(x^2-1)", "2/(x^2-1)"], None, None),
+    (["(a+b)^2 - (a-b)^2", "a^2 + 2ab + b^2 - a^2 + 2ab - b^2", "4ab"], None, None),
+    (["2x + 3y = 13, x - y = -1", "2x + 3x + 3 = 13", "x = 2, y = 3"], None, None),
+    (["3x + 7 = 25", "3x = 19", "x = 19/3"], 2, "arithmetic_slip"),
+]

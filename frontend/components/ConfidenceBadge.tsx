@@ -7,7 +7,7 @@ const styles: Record<ConfidenceFlag, string> = {
 };
 
 const labels: Record<ConfidenceFlag, string> = {
-  verified: "Verified",
+  verified: "Calculation verified",
   unverified: "AI-generated, not verified",
   needs_review: "Needs review",
 };

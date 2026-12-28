@@ -61,18 +61,18 @@ export default function QuestionPage() {
   }, [params.id, router]);
 
   return (
-    <div className="min-h-screen bg-zinc-50">
+    <div className="min-h-screen bg-desk">
       <Header email={email} />
       <main className="mx-auto max-w-3xl px-4 py-8">
         {error ? <p className="text-sm text-rose-600">{error}</p> : null}
         {!question ? (
-          <p className="text-sm text-zinc-500">Loading question...</p>
+          <p className="text-sm text-muted">Loading question...</p>
         ) : (
-          <article className="space-y-6 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
+          <article className="space-y-6 rounded-2xl border border-rule bg-white p-6 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-sm uppercase tracking-wide text-zinc-400">{question.status}</p>
-                <h1 className="text-2xl font-semibold text-zinc-900">
+                <p className="text-sm uppercase tracking-wide text-muted">{question.status}</p>
+                <h1 className="text-2xl font-semibold text-ink">
                   {question.topic || "Your question"}
                 </h1>
               </div>
@@ -84,20 +84,20 @@ export default function QuestionPage() {
               <img
                 src={question.image_url}
                 alt="Uploaded question"
-                className="max-h-96 w-full rounded-xl border border-zinc-200 object-contain"
+                className="max-h-96 w-full rounded-xl border border-rule object-contain"
               />
             ) : null}
 
             <section>
-              <h2 className="text-sm font-medium text-zinc-700">OCR text</h2>
-              <pre className="mt-2 whitespace-pre-wrap rounded-xl bg-zinc-50 p-4 text-sm text-zinc-700">
-                {question.ocr_text || "Waiting for OCR..."}
+              <h2 className="text-sm font-medium text-ink">What Aditi read</h2>
+              <pre className="mt-2 whitespace-pre-wrap rounded-xl bg-desk p-4 text-sm text-ink">
+                {question.ocr_text || "Reading your photo…"}
               </pre>
             </section>
 
             {question.final_answer ? (
               <section>
-                <h2 className="text-sm font-medium text-zinc-700">Answer</h2>
+                <h2 className="text-sm font-medium text-ink">Answer</h2>
                 <p className="mt-2 rounded-xl bg-emerald-50 p-4 text-lg font-medium text-emerald-900">
                   {question.final_answer}
                 </p>
@@ -116,8 +116,8 @@ export default function QuestionPage() {
 
             {question.explanation ? (
               <section>
-                <h2 className="text-sm font-medium text-zinc-700">Explanation</h2>
-                <div className="prose prose-sm mt-2 max-w-none whitespace-pre-wrap text-zinc-700">
+                <h2 className="text-sm font-medium text-ink">Explanation</h2>
+                <div className="prose prose-sm mt-2 max-w-none whitespace-pre-wrap text-ink">
                   {question.explanation}
                 </div>
               </section>
@@ -127,12 +127,12 @@ export default function QuestionPage() {
               <p className="text-sm text-rose-600">{question.error_message}</p>
             ) : null}
 
-            <div className="flex flex-wrap gap-3 text-xs text-zinc-500">
+            <div className="flex flex-wrap gap-3 text-xs text-muted">
               {question.solver_used ? <span>Solver: {question.solver_used}</span> : null}
               {question.ocr_confidence != null ? (
                 <span>OCR confidence: {(question.ocr_confidence * 100).toFixed(0)}%</span>
               ) : null}
-              {question.verified ? <span>SymPy verified</span> : null}
+              {question.verified ? <span>Calculation checked twice. Compare the question text with your photo.</span> : null}
             </div>
           </article>
         )}

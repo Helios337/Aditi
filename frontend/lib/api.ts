@@ -1,27 +1,73 @@
-import type { AdminQuestionSummary, Question } from "./types";
+import type { AdminQuestionSummary, CheckReport, ClassRoom, ClassSummary, Puzzle, Question, TeachReply } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-async function apiFetch<T>(
-  path: string,
-  token: string,
-  options: RequestInit = {}
-): Promise<T> {
-  const authHeader = "Be" + "arer " + token.trim();
-  const response = await fetch(API_URL + path, {
-    ...options,
-    headers: {
-      ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
-      Authorization: ***      ...(options.headers as Record<string, string>),
-    },
-  });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Request failed (" + response.status + ")");
+function errorMessage(body: string, status: number): string {
+  try {
+    const detail = JSON.parse(body).detail;
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail) && detail[0]?.msg) return detail[0].msg;
+  } catch {
+    // Not JSON: fall through to the general message.
   }
+  return "Something went wrong (" + status + "). Please try again.";
+}
 
+async function apiFetch<T>(path: string, token: string | null, options: RequestInit = {}): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (options.body && !(options.body instanceof FormData)) headers.set("Content-Type", "application/json");
+  if (token) headers.set("Authorization", `Bearer ${token.trim()}`);
+
+  let response: Response;
+  try {
+    response = await fetch(API_URL + path, { ...options, headers });
+  } catch {
+    throw new Error("Aditi's server is not answering. It may be waking up, so try again in a minute.");
+  }
+  if (!response.ok) throw new Error(errorMessage(await response.text(), response.status));
   return response.json() as Promise<T>;
+}
+
+export function checkWorking(token: string | null, lines: string[], task: string) {
+  return apiFetch<CheckReport>("/api/check", token, { method: "POST", body: JSON.stringify({ lines, task }) });
+}
+
+export function readWorking(token: string, file: File) {
+  const body = new FormData();
+  body.append("image", file);
+  return apiFetch<{ lines: string[]; confidence: number }>("/api/read-working", token, { method: "POST", body });
+}
+
+export function getPuzzle(level: string, avoid: string[]) {
+  const query = new URLSearchParams({ level, avoid: avoid.join(",") });
+  return apiFetch<Puzzle>("/api/teach?" + query, null);
+}
+
+export function answerPuzzle(answer: { id: string; line: number; reason?: string; fix?: string }) {
+  return apiFetch<TeachReply>("/api/teach", null, { method: "POST", body: JSON.stringify(answer) });
+}
+
+export function getSampleClass() {
+  return apiFetch<ClassSummary>("/api/sample-class", null);
+}
+
+export function listClasses(token: string) {
+  return apiFetch<ClassRoom[]>("/api/classes", token);
+}
+
+export function getClass(token: string, id: string) {
+  return apiFetch<ClassSummary>("/api/classes/" + id, token);
+}
+
+export function createClass(token: string, name: string) {
+  return apiFetch<ClassRoom>("/api/classes", token, { method: "POST", body: JSON.stringify({ name }) });
+}
+
+export function joinClass(token: string, code: string, displayName: string) {
+  return apiFetch<{ name: string }>("/api/classes/join", token, {
+    method: "POST",
+    body: JSON.stringify({ code, display_name: displayName }),
+  });
 }
 
 export async function uploadQuestion(token: string, file: File) {

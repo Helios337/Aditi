@@ -6,6 +6,12 @@ import { getSupabaseUrl, SUPABASE_AUTH_COOKIE_NAME } from "@/lib/supabase/url";
 export async function middleware(request: NextRequest) {
   const response = NextResponse.next({ request });
 
+  // Without Supabase there are no accounts. The public pages still work, so do not crash.
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    if (request.nextUrl.pathname.startsWith("/login")) return response;
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
+
   const supabase = createServerClient(
     getSupabaseUrl(),
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,

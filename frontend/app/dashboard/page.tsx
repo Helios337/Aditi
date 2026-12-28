@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { Header } from "@/components/Header";
+import { JoinClass } from "@/components/JoinClass";
 import { QuestionCard } from "@/components/QuestionCard";
 import { QuestionUpload } from "@/components/QuestionUpload";
 import { listQuestions } from "@/lib/api";
@@ -53,14 +54,14 @@ export default function DashboardPage() {
 
   if (loading || !token) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-50">
-        <p className="text-sm text-zinc-500">Loading...</p>
+      <div className="flex min-h-screen items-center justify-center bg-desk">
+        <p className="text-sm text-muted">Loading...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-zinc-50">
+    <div className="min-h-screen bg-desk">
       <Header email={email} />
       <main className="mx-auto grid max-w-5xl gap-6 px-4 py-8 lg:grid-cols-[1.1fr_0.9fr]">
         {error ? (
@@ -68,17 +69,20 @@ export default function DashboardPage() {
             {error}
           </div>
         ) : null}
-        <QuestionUpload
-          token={token}
-          onUploaded={(id) => {
-            refreshQuestions(token);
-            router.push(`/question/${id}`);
-          }}
-        />
+        <div className="space-y-6">
+          <QuestionUpload
+            token={token}
+            onUploaded={(id) => {
+              refreshQuestions(token);
+              router.push(`/question/${id}`);
+            }}
+          />
+          <JoinClass token={token} />
+        </div>
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold text-zinc-900">Recent questions</h2>
+          <h2 className="text-lg font-semibold text-ink">Recent questions</h2>
           {questions.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-zinc-200 bg-white p-6 text-sm text-zinc-500">
+            <p className="rounded-xl border border-dashed border-rule bg-white p-6 text-sm text-muted">
               No questions yet. Upload your first doubt to get started.
             </p>
           ) : (

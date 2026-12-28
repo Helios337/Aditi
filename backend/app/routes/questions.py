@@ -103,7 +103,7 @@ async def get_question(
         query = query.eq("student_id", user.user_id)
 
     result = query.maybe_single().execute()
-    if not result.data:
+    if not result or not result.data:  # maybe_single() returns None when nothing matches
         raise HTTPException(status_code=404, detail="Question not found")
     return _row_to_response(result.data)
 

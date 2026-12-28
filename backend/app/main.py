@@ -1,25 +1,24 @@
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
-from app.routes import admin, questions
-
-settings = get_settings()
-
-import logging
+from app.routes import admin, classes, practice, questions
+from app.services.worker import stop_workers
 
 logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("aditi.backend")
+settings = get_settings()
 
-app = FastAPI(title="ADITI API", version="0.1.0")
 
-@app.on_event("startup")
-async def on_startup():
-    logger.info("Starting ADITI backend")
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    yield
+    stop_workers()
 
-@app.on_event("shutdown")
-async def on_shutdown():
-    logger.info("Shutting down ADITI backend")
+
+app = FastAPI(title="ADITI API", version="0.2.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -29,8 +28,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(questions.router, prefix="/api")
-app.include_router(admin.router, prefix="/api")
+for module in (questions, admin, practice, classes):
+    app.include_router(module.router, prefix="/api")
 
 
 @app.get("/health")

@@ -61,22 +61,22 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-50">
+    <div className="min-h-screen bg-desk">
       <Header email={email} />
       <main className="mx-auto max-w-5xl px-4 py-8">
         <div className="mb-6">
-          <h1 className="text-2xl font-semibold text-zinc-900">Review queue</h1>
-          <p className="mt-1 text-sm text-zinc-500">
+          <h1 className="text-2xl font-semibold text-ink">Review queue</h1>
+          <p className="mt-1 text-sm text-muted">
             Manually review flagged answers. Set your email in backend `ADMIN_EMAILS`.
           </p>
         </div>
 
-        {loading ? <p className="text-sm text-zinc-500">Loading...</p> : null}
+        {loading ? <p className="text-sm text-muted">Loading...</p> : null}
         {error ? <p className="text-sm text-rose-600">{error}</p> : null}
 
-        <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
+        <div className="overflow-hidden rounded-2xl border border-rule bg-white shadow-sm">
           <table className="min-w-full text-left text-sm">
-            <thead className="bg-zinc-50 text-zinc-500">
+            <thead className="bg-desk text-muted">
               <tr>
                 <th className="px-4 py-3 font-medium">Topic</th>
                 <th className="px-4 py-3 font-medium">Status</th>
@@ -88,10 +88,10 @@ export default function AdminPage() {
             </thead>
             <tbody>
               {questions.map((question) => (
-                <tr key={question.id} className="border-t border-zinc-100">
+                <tr key={question.id} className="border-t border-rule">
                   <td className="px-4 py-3">
-                    <div className="font-medium text-zinc-900">{question.topic || question.subject || "—"}</div>
-                    <div className="text-xs text-zinc-400">
+                    <div className="font-medium text-ink">{question.topic || question.subject || "—"}</div>
+                    <div className="text-xs text-muted">
                       {question.created_at ? new Date(question.created_at).toLocaleString() : ""}
                     </div>
                   </td>
@@ -105,7 +105,7 @@ export default function AdminPage() {
                     <div className="flex gap-2">
                       <a
                         href={`/question/${question.id}`}
-                        className="rounded-lg border border-zinc-200 px-2 py-1 text-xs hover:bg-zinc-50"
+                        className="rounded-lg border border-rule px-2 py-1 text-xs hover:bg-desk"
                       >
                         Open
                       </a>
@@ -113,7 +113,7 @@ export default function AdminPage() {
                         <button
                           type="button"
                           onClick={() => handleMarkReviewed(question.id)}
-                          className="rounded-lg bg-indigo-600 px-2 py-1 text-xs text-white hover:bg-indigo-700"
+                          className="rounded-lg bg-pen px-2 py-1 text-xs text-white hover:bg-ink"
                         >
                           Mark reviewed
                         </button>
@@ -125,7 +125,7 @@ export default function AdminPage() {
             </tbody>
           </table>
           {questions.length === 0 && !loading ? (
-            <p className="p-6 text-sm text-zinc-500">No questions logged yet.</p>
+            <p className="p-6 text-sm text-muted">No questions logged yet.</p>
           ) : null}
         </div>
       </main>

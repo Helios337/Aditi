@@ -35,3 +35,67 @@ export interface AdminQuestionSummary {
   final_answer?: string | null;
   created_at?: string | null;
 }
+
+export type StepStatus = "start" | "ok" | "warn" | "wrong" | "wrong_again" | "follows" | "unchecked" | "unreadable";
+
+export interface Step {
+  n: number;
+  text: string;
+  status: StepStatus;
+  note: string;
+}
+
+export interface CheckReport {
+  steps: Step[];
+  task: string;
+  verdict: "correct" | "wrong" | "unclear";
+  first_wrong: number | null;
+  witness: string | null;
+  finished: boolean;
+  missing_constant: boolean;
+  misconception: { id: string; name: string; topic: string; idea: string; hint: string } | null;
+  practice: { title: string; question: string } | null;
+}
+
+export interface Puzzle {
+  id: string;
+  level: string;
+  title: string;
+  lines: string[];
+  says: string;
+}
+
+export interface TeachReply {
+  stage: "line" | "reason" | "fix";
+  correct: boolean;
+  message: string;
+  reasons?: { id: string; text: string }[];
+  learned?: string | null;
+}
+
+export interface ClassRoom {
+  id: string;
+  name: string;
+  join_code: string;
+}
+
+export interface ClassSummary {
+  name: string;
+  sample: boolean;
+  join_code?: string;
+  attempts: number;
+  correct: number;
+  students: { name: string; attempts: number; correct: number; focus: string | null; repeats: number }[];
+  misconceptions: {
+    id: string;
+    name: string;
+    topic: string;
+    idea: string;
+    hint: string;
+    students: number;
+    times: number;
+    who: string[];
+    example: { lines: string[]; wrong_line: number | null };
+  }[];
+  starter: { misconception: string; title: string; lines: string[]; wrong_line: number; ask: string } | null;
+}

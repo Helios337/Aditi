@@ -1,5 +1,5 @@
--- ADITI Phase 0 schema (Supabase Postgres)
--- Run in Supabase SQL Editor after creating your project.
+-- ADITI schema (Supabase Postgres)
+-- Run in Supabase SQL Editor after creating your project. Safe to run again after an update.
 --
 -- If `vector` extension fails here, enable it first in Supabase Dashboard:
 -- Database → Extensions → search "vector" → Enable
@@ -57,18 +57,22 @@ CREATE INDEX IF NOT EXISTS idx_questions_created_at ON questions(created_at DESC
 ALTER TABLE questions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE feedback ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Students can view own questions" ON questions;
 CREATE POLICY "Students can view own questions"
     ON questions FOR SELECT
     USING (auth.uid() = student_id);
 
+DROP POLICY IF EXISTS "Students can insert own questions" ON questions;
 CREATE POLICY "Students can insert own questions"
     ON questions FOR INSERT
     WITH CHECK (auth.uid() = student_id);
 
+DROP POLICY IF EXISTS "Students can view own feedback" ON feedback;
 CREATE POLICY "Students can view own feedback"
     ON feedback FOR SELECT
     USING (auth.uid() = student_id);
 
+DROP POLICY IF EXISTS "Students can insert feedback on own questions" ON feedback;
 CREATE POLICY "Students can insert feedback on own questions"
     ON feedback FOR INSERT
     WITH CHECK (
@@ -78,6 +82,42 @@ CREATE POLICY "Students can insert feedback on own questions"
             WHERE q.id = question_id AND q.student_id = auth.uid()
         )
     );
+
+-- Check my working, and the teacher view.
+-- These tables have row level security on and no policies, so only the backend can read them.
+CREATE TABLE IF NOT EXISTS classes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    teacher_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    join_code TEXT NOT NULL UNIQUE,
+    created_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS class_members (
+    class_id UUID NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+    student_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    display_name TEXT NOT NULL,
+    joined_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (class_id, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS attempts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    student_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    lines JSONB NOT NULL,
+    task TEXT NOT NULL,
+    verdict TEXT NOT NULL CHECK (verdict IN ('correct', 'wrong', 'unclear')),
+    first_wrong INTEGER,
+    misconception TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_classes_teacher_id ON classes(teacher_id);
+CREATE INDEX IF NOT EXISTS idx_attempts_student_created ON attempts(student_id, created_at DESC);
+
+ALTER TABLE classes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE class_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE attempts ENABLE ROW LEVEL SECURITY;
 
 GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
 GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;

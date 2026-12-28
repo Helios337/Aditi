@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { Header } from "@/components/Header";
 import { createClient } from "@/lib/supabase/client";
 
+const ACCOUNTS_READY = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 
 const DEMO_ACCOUNTS = [
@@ -13,6 +15,25 @@ const DEMO_ACCOUNTS = [
 ] as const;
 
 export default function LoginPage() {
+  return (
+    <>
+      <Header />
+      {ACCOUNTS_READY ? (
+        <LoginForm />
+      ) : (
+        <main className="mx-auto w-full max-w-prose px-4 py-12">
+          <h1 className="text-3xl font-semibold tracking-tight">Accounts are not set up here</h1>
+          <p className="mt-3 text-muted">
+            This copy of Aditi runs without a database. Check my working, Teach Aditi and the sample class all work
+            without an account.
+          </p>
+        </main>
+      )}
+    </>
+  );
+}
+
+function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -111,16 +132,16 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-indigo-50 via-white to-violet-50 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm">
+    <div className="flex items-center justify-center px-4 py-12">
+      <div className="w-full max-w-md rounded-2xl border border-rule bg-white p-8 shadow-sm">
         <div className="mb-6 text-center">
-          <h1 className="text-3xl font-semibold text-indigo-700">ADITI</h1>
-          <p className="mt-2 text-sm text-zinc-500">Sign in to ask JEE doubts safely</p>
+          <h1 className="text-3xl font-semibold text-pen">Aditi</h1>
+          <p className="mt-2 text-sm text-muted">Sign in to photograph your work, solve photo questions and join a class</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="email" className="mb-1 block text-sm font-medium text-zinc-700">
+            <label htmlFor="email" className="mb-1 block text-sm font-medium text-ink">
               Email
             </label>
             <input
@@ -129,12 +150,12 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-500 outline-none ring-indigo-500 focus:ring-2"
+              className="w-full rounded-xl border border-rule bg-white px-3 py-2 text-sm text-ink placeholder:text-muted outline-none ring-pen focus:ring-2"
             />
           </div>
           <div>
             <div className="mb-1 flex items-center justify-between">
-              <label htmlFor="password" className="block text-sm font-medium text-zinc-700">
+              <label htmlFor="password" className="block text-sm font-medium text-ink">
                 Password
               </label>
               {!isSignUp ? (
@@ -142,7 +163,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={handleForgotPassword}
                   disabled={resetting}
-                  className="text-xs font-medium text-indigo-700 hover:underline disabled:opacity-50"
+                  className="text-xs font-medium text-pen hover:underline disabled:opacity-50"
                 >
                   {resetting ? "Sending..." : "Forgot password?"}
                 </button>
@@ -155,7 +176,7 @@ export default function LoginPage() {
               minLength={6}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-500 outline-none ring-indigo-500 focus:ring-2"
+              className="w-full rounded-xl border border-rule bg-white px-3 py-2 text-sm text-ink placeholder:text-muted outline-none ring-pen focus:ring-2"
             />
           </div>
 
@@ -172,7 +193,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="w-full rounded-xl bg-pen px-4 py-2.5 text-sm font-medium text-white hover:bg-ink disabled:opacity-50"
           >
             {loading ? "Please wait..." : isSignUp ? "Create account" : "Sign in"}
           </button>
@@ -181,15 +202,15 @@ export default function LoginPage() {
         <button
           type="button"
           onClick={() => setIsSignUp((value) => !value)}
-          className="mt-4 w-full text-sm text-indigo-700 hover:underline"
+          className="mt-4 w-full text-sm text-pen hover:underline"
         >
           {isSignUp ? "Already have an account? Sign in" : "Need an account? Sign up"}
         </button>
 
         {DEMO_MODE ? (
-          <div className="mt-6 rounded-xl border border-indigo-100 bg-indigo-50 p-4">
-            <p className="text-sm font-medium text-indigo-900">Demo accounts</p>
-            <p className="mt-1 text-xs text-indigo-700">
+          <div className="mt-6 rounded-xl border border-rule bg-desk p-4">
+            <p className="text-sm font-medium text-ink">Demo accounts</p>
+            <p className="mt-1 text-xs text-pen">
               Click to fill credentials, then sign in.
             </p>
             <div className="mt-3 space-y-2">
@@ -203,10 +224,10 @@ export default function LoginPage() {
                     setPassword(account.password);
                     setMessage(null);
                   }}
-                  className="w-full rounded-lg border border-indigo-200 bg-white px-3 py-2 text-left text-xs text-indigo-900 hover:bg-indigo-100"
+                  className="w-full rounded-lg border border-rule bg-white px-3 py-2 text-left text-xs text-ink hover:bg-desk"
                 >
                   <span className="font-medium">{account.label}</span>
-                  <span className="mt-0.5 block text-indigo-700">
+                  <span className="mt-0.5 block text-pen">
                     {account.email} / {account.password}
                   </span>
                 </button>

@@ -1,45 +1,61 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/client";
 
+const LINKS = [
+  { href: "/check", label: "Check my working" },
+  { href: "/teach", label: "Teach Aditi" },
+  { href: "/teacher", label: "Teacher view" },
+  { href: "/dashboard", label: "Solve a photo" },
+];
+
 export function Header({ email }: { email?: string | null }) {
   const router = useRouter();
+  const path = usePathname();
 
   async function signOut() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
+    await createClient().auth.signOut();
     router.push("/login");
     router.refresh();
   }
 
   return (
-    <header className="border-b border-zinc-200 bg-white">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
-        <div>
-          <Link href="/dashboard" className="text-xl font-semibold tracking-tight text-indigo-700">
-            ADITI
-          </Link>
-          <p className="text-sm text-zinc-500">JEE doubt-solving pilot</p>
-        </div>
-        <nav className="flex items-center gap-4 text-sm">
-          <Link href="/dashboard" className="text-zinc-700 hover:text-indigo-700">
-            Ask
-          </Link>
-          <Link href="/admin" className="text-zinc-700 hover:text-indigo-700">
-            Review
-          </Link>
-          {email ? <span className="hidden text-zinc-500 sm:inline">{email}</span> : null}
-          <button
-            type="button"
-            onClick={signOut}
-            className="rounded-lg border border-zinc-200 px-3 py-1.5 text-zinc-700 hover:bg-zinc-50"
-          >
-            Sign out
-          </button>
+    <header className="bg-page shadow-sm">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+        <Link href="/" className="font-hand text-2xl font-bold text-pen">
+          Aditi
+        </Link>
+        <nav aria-label="Main" className="order-last flex w-full flex-wrap gap-x-5 gap-y-1 text-sm sm:order-none sm:w-auto">
+          {LINKS.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              aria-current={path === link.href ? "page" : undefined}
+              className={`py-1 hover:text-pen ${path === link.href ? "font-semibold text-pen underline decoration-2 underline-offset-8" : "text-ink"}`}
+            >
+              {link.label}
+            </Link>
+          ))}
         </nav>
+        <div className="ml-auto flex items-center gap-3 text-sm">
+          {email ? (
+            <>
+              <Link href="/admin" className="text-muted hover:text-pen">
+                Review queue
+              </Link>
+              <button type="button" onClick={signOut} className="cursor-pointer text-muted hover:text-pen">
+                Sign out
+              </button>
+            </>
+          ) : (
+            <Link href="/login" className="text-muted hover:text-pen">
+              Sign in
+            </Link>
+          )}
+        </div>
       </div>
     </header>
   );

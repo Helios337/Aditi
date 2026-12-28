@@ -2,31 +2,94 @@
 
 :root {
   color-scheme: light only;
-  --background: #fafafa;
-  --foreground: #18181b;
+  --desk: #e9eef5;
+  --page: #ffffff;
+  --ink: #17233c;
+  --muted: #56627a;
+  --rule: #c9dbef;
+  --margin-rule: #f0a9b0;
+  --pen: #1d3f9c;
+  --red-pen: #c4202c;
+  --tick: #14744a;
+  --pencil: #8a5a00;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-desk: var(--desk);
+  --color-page: var(--page);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-pen: var(--pen);
+  --color-red-pen: var(--red-pen);
+  --color-tick: var(--tick);
+  --color-pencil: var(--pencil);
   --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-hand: var(--font-kalam);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--desk);
+  color: var(--ink);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
-input,
-textarea,
-select {
-  color: #18181b;
-  background-color: #ffffff;
+@layer base {
+  input,
+  textarea,
+  select {
+    color: var(--ink);
+    background-color: #ffffff;
+  }
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: #71717a;
+  color: #6b7688;
+}
+
+:where(a, button, input, textarea, select):focus-visible {
+  outline: 3px solid var(--pen);
+  outline-offset: 2px;
+}
+
+/* A ruled exercise-book page. Each written line sits on one rule. */
+.notebook {
+  --row: 3rem;
+  position: relative;
+  background-color: var(--page);
+  background-image: linear-gradient(to right, transparent 3.25rem, var(--margin-rule) 3.25rem, var(--margin-rule) calc(3.25rem + 1px), transparent calc(3.25rem + 1px));
+  border-radius: 0.375rem;
+  box-shadow: 0 1px 2px rgb(23 35 60 / 0.12), 0 8px 24px rgb(23 35 60 / 0.08);
+  overflow: hidden;
+}
+
+.notebook-row {
+  min-height: var(--row);
+  border-bottom: 1px solid var(--rule);
+}
+
+.notebook-input {
+  line-height: 2.5rem;
+  background-image: linear-gradient(transparent calc(2.5rem - 1px), var(--rule) calc(2.5rem - 1px));
+  background-size: 100% 2.5rem;
+  background-attachment: local;
+}
+
+/* The red pen: drawn once, under the first line that breaks. */
+.red-stroke {
+  background: linear-gradient(var(--red-pen), var(--red-pen)) left 92% / 100% 2px no-repeat;
+  animation: stroke 450ms ease-out;
+}
+
+@keyframes stroke {
+  from {
+    background-size: 0 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .red-stroke {
+    animation: none;
+  }
 }

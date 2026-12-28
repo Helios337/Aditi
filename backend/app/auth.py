@@ -45,6 +45,16 @@ def get_current_user(request: Request) -> AuthUser:
     return AuthUser(user_id=user.id, email=getattr(user, "email", None))
 
 
+def get_optional_user(request: Request) -> AuthUser | None:
+    """For pages that work without an account: a missing or old token is not an error."""
+    if not request.headers.get("authorization"):
+        return None
+    try:
+        return get_current_user(request)
+    except HTTPException:
+        return None
+
+
 def require_admin(user: Annotated[AuthUser, Depends(get_current_user)]) -> AuthUser:
     settings = get_settings()
     admin_set = {e.strip().lower() for e in settings.admin_email_list}
