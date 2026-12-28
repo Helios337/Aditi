@@ -38,7 +38,7 @@ export function Header({ email }: { email?: string | null }) {
                 key={link.href}
                 href={link.href}
                 aria-current={path === link.href ? "page" : undefined}
-                className={`rounded-lg px-3 py-2 ${path === link.href ? "bg-ink font-semibold text-white" : "hover:bg-ink/10"}`}
+                className={`rounded-lg px-3 py-2 ${path === link.href ? "bg-ink font-semibold text-white" : "hover:bg-current/10"}`}
               >
                 {link.label}
               </Link>

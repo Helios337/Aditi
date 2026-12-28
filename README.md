@@ -38,6 +38,7 @@ The screens are built like a geometry box: marigold tin, cobalt ink, green board
 
 - **The marble run on the home page is the idea behind the checker.** A value of x rolls down the working, and the line that cannot hold it snaps.
 - **Aditi is drawn in code** (`components/Aditi.tsx`). She watches the marble, and her face follows how the lesson is going.
+- **There are four backgrounds** in `app/looks.css`. Change `data-look` in `app/layout.tsx` to `day`, `graph`, `paper` or `night`.
 - **All motion is CSS and SVG**, with no animation library. It stops when a device asks for reduced motion.
 - On phones, the main links sit at the bottom and maths signs have their own keys.
 

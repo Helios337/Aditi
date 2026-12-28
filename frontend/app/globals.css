@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./looks.css";
 
 /* The geometry box: marigold tin, cobalt ink, green board, white rulers, one red pen. */
 :root {

@@ -37,6 +37,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-look="day"
       className={`${geistSans.variable} ${baloo.variable} ${kalam.variable} h-full antialiased`}
       style={{ colorScheme: "light" }}
     >

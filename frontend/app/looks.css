@@ -1,0 +1,188 @@
+/* Backgrounds. <html data-look="day | graph | paper | night"> picks one.
+   Each field has a graded base, one slow layer (::before) and ground along the bottom (::after). */
+.field {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+/* The header holds the phone menu, which must stay above the sections below it. */
+.field:has(> header) {
+  z-index: 1;
+}
+.field::before,
+.field::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.field::before {
+  inset: 0 0 auto;
+  height: 56.25rem;
+  background: center top / cover no-repeat;
+}
+.field::after {
+  inset: auto -4% 0;
+  height: clamp(9rem, 20vw, 19rem);
+  background: center / 100% 100% no-repeat;
+}
+
+/* 1. One school day: sunrise, evening, blackboard */
+[data-look="day"] .field-marigold {
+  background: url(/looks/day-clouds.svg) center top / max(100%, 90rem) auto no-repeat, linear-gradient(#ffd968, #ffc531 38%, #ffad3b);
+}
+[data-look="day"] .field-marigold::before {
+  inset: 26rem auto auto 74%;
+  --size: 104rem;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2);
+  background: url(/looks/day-rays.svg) center / 100% no-repeat;
+  animation: turn 160s linear infinite;
+}
+[data-look="day"] .field-marigold::after {
+  background-image: url(/looks/day-hills.svg);
+  animation: drift 18s ease-in-out infinite alternate;
+}
+[data-look="day"] .field-cobalt {
+  background: url(/looks/eve-sky.svg) center top / max(100%, 90rem) auto no-repeat, linear-gradient(#2a3ce0, #2f43e4 30%, #4a4fdc 78%, #6a55cf);
+}
+[data-look="day"] .field-cobalt::before {
+  background-image: url(/looks/eve-twinkle.svg);
+  animation: twinkle 3.4s ease-in-out infinite alternate;
+}
+[data-look="day"] .field-cobalt::after {
+  height: clamp(8rem, 15vw, 15rem);
+  background-image: url(/looks/eve-hills.svg);
+  animation: drift 22s ease-in-out infinite alternate-reverse;
+}
+:is([data-look="day"], [data-look="night"]) .field-board {
+  background: url(/looks/chalk.svg) center top / max(100%, 90rem) auto no-repeat, radial-gradient(120% 90% at 70% 10%, #1b6a51, #12533f 55%, #0d4232);
+}
+
+/* 2. Graph paper with moving curves */
+[data-look="graph"] .field-marigold {
+  background: url(/looks/build-sun.svg) right top / auto 56.25rem no-repeat, url(/looks/grid-sun.svg), radial-gradient(90% 80% at 78% 22%, #ffe27d, #ffc834 60%, #ffb52b);
+}
+[data-look="graph"] .field-cobalt {
+  background: url(/looks/build-blue.svg) right top / auto 56.25rem no-repeat, url(/looks/grid-blue.svg), linear-gradient(160deg, #2a3ce0, #2a3ce0 35%, #1a5ac4);
+}
+[data-look="graph"] .field-board {
+  background: url(/looks/build-board.svg) right top / auto 56.25rem no-repeat, url(/looks/grid-board.svg), linear-gradient(160deg, #15604a, #0d4333);
+}
+[data-look="graph"] .field:not(.field-paper)::before {
+  inset: auto auto 0 0;
+  width: max(200%, 180rem);
+  height: 22rem;
+  background-size: 50% 100%;
+  background-repeat: repeat-x;
+  animation: run 26s linear infinite;
+}
+[data-look="graph"] .field-marigold::before {
+  background-image: url(/looks/sine-sun.svg);
+}
+[data-look="graph"] .field-cobalt::before {
+  background-image: url(/looks/sine-blue.svg);
+}
+[data-look="graph"] .field-board::before {
+  background-image: url(/looks/sine-board.svg);
+}
+
+/* 3. Cut paper and drawing tools */
+[data-look="paper"] .field-marigold {
+  background: url(/looks/paper-sun.svg) center top / 100% 56.25rem no-repeat, linear-gradient(165deg, #ffcf45, #ffbd1c);
+}
+[data-look="paper"] .field-cobalt {
+  background: url(/looks/paper-blue.svg) center top / 100% 56.25rem no-repeat, #2a3ce0;
+}
+[data-look="paper"] .field-board {
+  background: url(/looks/paper-board.svg) center top / 100% 56.25rem no-repeat, #12533f;
+}
+[data-look="paper"] .field::before {
+  animation: bob 9s ease-in-out infinite alternate;
+}
+[data-look="paper"] .field-marigold::before {
+  background-image: url(/looks/tools-sun.svg);
+}
+[data-look="paper"] .field-cobalt::before {
+  background-image: url(/looks/tools-blue.svg);
+}
+[data-look="paper"] .field-board::before {
+  background-image: url(/looks/tools-board.svg);
+}
+[data-look="paper"] .field-marigold::after {
+  background-image: url(/looks/waves-sun.svg);
+  animation: drift 16s ease-in-out infinite alternate;
+}
+[data-look="paper"] .field-cobalt::after {
+  background-image: url(/looks/waves-blue.svg);
+  animation: drift 20s ease-in-out infinite alternate-reverse;
+}
+
+/* 4. Night study: white words, coral keys */
+[data-look="night"] .field-marigold {
+  --on-field: #ffffff;
+  --chip: #060b36;
+  --ring: #ffffff;
+  background: url(/looks/night-aurora.svg) center top / max(100%, 90rem) auto no-repeat, url(/looks/night-stars.svg) center top / max(100%, 90rem) auto no-repeat, linear-gradient(#0d1457, #18309a 45%, #17639f);
+}
+[data-look="night"] .field-cobalt {
+  background: url(/looks/night-stars.svg) center top / max(100%, 90rem) auto no-repeat, linear-gradient(#2a3ce0, #2747d2 45%, #17639f);
+}
+[data-look="night"] :is(.field-marigold, .field-cobalt)::before {
+  background-image: url(/looks/night-signs.svg);
+  animation: twinkle 4s ease-in-out infinite alternate;
+}
+[data-look="night"] :is(.field-marigold, .field-cobalt)::after {
+  background-image: url(/looks/night-hills.svg);
+  animation: drift 22s ease-in-out infinite alternate;
+}
+[data-look="night"] .field-cobalt::after {
+  height: clamp(8rem, 15vw, 15rem);
+  background-image: url(/looks/eve-hills.svg);
+}
+[data-look="night"] .field-marigold .key:not(.key-white, .sheet *) {
+  --face: #ff6b6b;
+  --edge: #a92f3d;
+  color: var(--ink);
+}
+[data-look="night"] .field-marigold header [aria-current="page"] {
+  background: #ffffff;
+  color: var(--ink);
+}
+[data-look="night"] .field-marigold :where(a, button):focus-visible {
+  outline-color: #ffffff;
+}
+
+/* Smaller moving layers keep budget phones smooth. */
+@media (max-width: 640px) {
+  [data-look="day"] .field-marigold::before {
+    --size: 52rem;
+  }
+  [data-look="graph"] .field:not(.field-paper) {
+    background-position: right -24rem top, 0 0, 0 0;
+  }
+}
+
+.field-paper::before,
+.field-paper::after {
+  display: none;
+}
+
+@keyframes turn {
+  to { transform: rotate(360deg); }
+}
+@keyframes drift {
+  from { transform: translateX(-1.8%); }
+  to { transform: translateX(1.8%); }
+}
+@keyframes run {
+  to { transform: translateX(-50%); }
+}
+@keyframes bob {
+  from { transform: translateY(-8px); }
+  to { transform: translateY(10px); }
+}
+@keyframes twinkle {
+  from { opacity: 0.35; }
+}

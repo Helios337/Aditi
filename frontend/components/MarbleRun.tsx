@@ -240,7 +240,7 @@ export function MarbleRun() {
         <path d="M494 636 H626 L616 700 H504Z" fill="#1c2aa8" />
         <g ref={ball} transform="translate(92 -40)">
           <g ref={spin}>
-            <circle r={R} fill="#2a3ce0" />
+            <circle r={R} fill="#2a3ce0" stroke="var(--ring, none)" strokeWidth="2.5" />
             <path d={`M-${R} 0 A${R} ${R} 0 0 0 ${R} 0 Q0 12 -${R} 0Z`} fill="#1c2aa8" />
             <text textAnchor="middle" y="10" fontSize="28" fontWeight="700" fill="#fff" style={{ fontFamily: "var(--font-baloo)" }}>
               {value}
@@ -249,11 +249,11 @@ export function MarbleRun() {
           <ellipse cx="-8" cy="-12" rx="6" ry="4" fill="#fff" opacity="0.7" transform="rotate(-30)" />
         </g>
         <path d="M490 652 H630 L619 704 H501Z" fill="#2a3ce0" />
-        <path d="M486 646 H634 V660 H486Z" fill="#14183d" />
+        <path d="M486 646 H634 V660 H486Z" fill="var(--chip, #14183d)" />
         <text x="560" y="689" textAnchor="middle" fontSize="21" fontWeight="600" fill="#fff">
           Answers
         </text>
-        <rect x="0" y="702" width="640" height="5" rx="2.5" fill="#14183d" />
+        <rect x="0" y="702" width="640" height="5" rx="2.5" fill="var(--on-field)" />
 
         {RULERS.map((ruler, index) => {
           if (reached <= index) return null;
@@ -262,7 +262,7 @@ export function MarbleRun() {
           return (
             <g key={`${value}-${index}`} transform={`translate(${ruler.chip[0]} ${ruler.chip[1]})`}>
               <g className="pop" style={{ transformBox: "fill-box", transformOrigin: "center" }}>
-                <rect x="-72" y="-24" width="144" height="46" rx="14" fill={fails ? "#cf1b33" : "#14183d"} />
+                <rect x="-72" y="-24" width="144" height="46" rx="14" fill={fails ? "#cf1b33" : "var(--chip, #14183d)"} />
                 <text y="8" textAnchor="middle" fontSize="24" fontWeight="600" fill="#fff">
                   {ruler.says[value]} {fails ? "✗" : "✓"}
                 </text>
