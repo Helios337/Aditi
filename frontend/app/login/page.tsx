@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { Aditi } from "@/components/Aditi";
 import { Header } from "@/components/Header";
 import { createClient } from "@/lib/supabase/client";
 
@@ -16,20 +18,24 @@ const DEMO_ACCOUNTS = [
 
 export default function LoginPage() {
   return (
-    <>
+    <div className="field field-cobalt min-h-dvh pb-24">
       <Header />
       {ACCOUNTS_READY ? (
         <LoginForm />
       ) : (
-        <main className="mx-auto w-full max-w-prose px-4 py-12">
-          <h1 className="text-3xl font-semibold tracking-tight">Accounts are not set up here</h1>
-          <p className="mt-3 text-muted">
+        <main className="mx-auto w-full max-w-[42rem] px-4 py-12">
+          <Aditi mood="thinking" className="mb-4 w-44" />
+          <h1 className="text-4xl sm:text-5xl">Accounts are not set up here</h1>
+          <p className="mt-3 text-lg">
             This copy of Aditi runs without a database. Check my working, Teach Aditi and the sample class all work
             without an account.
           </p>
+          <Link href="/check" className="key key-marigold mt-6">
+            Check my working
+          </Link>
         </main>
       )}
-    </>
+    </div>
   );
 }
 
@@ -133,10 +139,11 @@ function LoginForm() {
 
   return (
     <div className="flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md rounded-2xl border border-rule bg-white p-8 shadow-sm">
+      <div className="sheet w-full max-w-md p-8">
         <div className="mb-6 text-center">
-          <h1 className="text-3xl font-semibold text-pen">Aditi</h1>
-          <p className="mt-2 text-sm text-muted">Sign in to photograph your work, solve photo questions and join a class</p>
+          <Aditi className="mx-auto w-28" />
+          <h1 className="mt-2 text-3xl">{isSignUp ? "Create your account" : "Welcome back"}</h1>
+          <p className="mt-2 text-muted">Sign in to photograph your work, solve photo questions and join a class</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -150,7 +157,7 @@ function LoginForm() {
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="w-full rounded-xl border border-rule bg-white px-3 py-2 text-sm text-ink placeholder:text-muted outline-none ring-pen focus:ring-2"
+              className="w-full rounded-xl border border-rule bg-white h-11 px-3 text-ink placeholder:text-muted outline-none ring-pen focus:ring-2"
             />
           </div>
           <div>
@@ -165,7 +172,7 @@ function LoginForm() {
                   disabled={resetting}
                   className="text-xs font-medium text-pen hover:underline disabled:opacity-50"
                 >
-                  {resetting ? "Sending..." : "Forgot password?"}
+                  {resetting ? "Sending…" : "Forgot password?"}
                 </button>
               ) : null}
             </div>
@@ -176,14 +183,14 @@ function LoginForm() {
               minLength={6}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="w-full rounded-xl border border-rule bg-white px-3 py-2 text-sm text-ink placeholder:text-muted outline-none ring-pen focus:ring-2"
+              className="w-full rounded-xl border border-rule bg-white h-11 px-3 text-ink placeholder:text-muted outline-none ring-pen focus:ring-2"
             />
           </div>
 
           {message ? (
             <p
               className={`text-sm ${
-                messageType === "success" ? "text-emerald-700" : "text-rose-600"
+                messageType === "success" ? "text-tick" : "text-red-pen"
               }`}
             >
               {message}
@@ -193,9 +200,9 @@ function LoginForm() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-pen px-4 py-2.5 text-sm font-medium text-white hover:bg-ink disabled:opacity-50"
+            className="key w-full"
           >
-            {loading ? "Please wait..." : isSignUp ? "Create account" : "Sign in"}
+            {loading ? "Please wait…" : isSignUp ? "Create account" : "Sign in"}
           </button>
         </form>
 

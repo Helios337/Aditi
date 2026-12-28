@@ -21,23 +21,23 @@ export function JoinClass({ token }: { token: string }) {
   }
 
   return (
-    <form onSubmit={join} className="rounded-md bg-page p-6">
-      <h2 className="text-lg font-semibold">Join a class</h2>
-      <p className="mt-1 text-sm text-muted">
+    <form onSubmit={join} className="sheet p-6">
+      <h2 className="text-2xl">Join a class</h2>
+      <p className="mt-2 text-muted">
         Your teacher will see the name you type here and the working you check after joining.
       </p>
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <label className="text-sm text-muted">
           Class code
           <input required minLength={4} maxLength={12} value={code} onChange={(e) => setCode(e.target.value)}
-            className="mt-1 block w-36 rounded-md border border-rule px-3 py-2 text-base uppercase" />
+            className="mt-1 block w-36 h-11 rounded-xl border border-rule px-3 text-base uppercase" />
         </label>
         <label className="text-sm text-muted">
           Your name in class
           <input required maxLength={40} value={name} onChange={(e) => setName(e.target.value)}
-            className="mt-1 block w-44 rounded-md border border-rule px-3 py-2 text-base" />
+            className="mt-1 block w-44 h-11 rounded-xl border border-rule px-3 text-base" />
         </label>
-        <button type="submit" className="cursor-pointer rounded-md bg-pen px-4 py-2.5 font-medium text-white hover:bg-ink">
+        <button type="submit" className="key">
           Join
         </button>
       </div>

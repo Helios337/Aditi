@@ -1,9 +1,15 @@
-import type { Metadata } from "next";
-import { Geist, Kalam } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Baloo_2, Geist, Kalam } from "next/font/google";
 import "./globals.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+// Headings.
+const baloo = Baloo_2({
+  variable: "--font-baloo",
   subsets: ["latin"],
 });
 
@@ -19,6 +25,10 @@ export const metadata: Metadata = {
   description: "Aditi reads your maths working, finds the first step that breaks, and helps you fix it yourself.",
 };
 
+export const viewport: Viewport = {
+  themeColor: "#ffc21f",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -27,10 +37,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${kalam.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${baloo.variable} ${kalam.variable} h-full antialiased`}
       style={{ colorScheme: "light" }}
     >
-      <body className="min-h-full flex flex-col ">{children}</body>
+      <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
 }

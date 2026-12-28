@@ -7,4 +7,3 @@ pydantic-settings>=2.6.0
 sympy>=1.13.0
 pebble>=5.1.0
 supabase>=2.10.0
-python-jose[cryptography]>=3.3.0

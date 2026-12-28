@@ -3,15 +3,17 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
+import { Aditi } from "@/components/Aditi";
 import { createClient } from "@/lib/supabase/client";
 
 const LINKS = [
-  { href: "/check", label: "Check my working" },
-  { href: "/teach", label: "Teach Aditi" },
-  { href: "/teacher", label: "Teacher view" },
-  { href: "/dashboard", label: "Solve a photo" },
+  { href: "/check", label: "Check my working", short: "Check", icon: "M4 13 L9.5 18.5 L20 6" },
+  { href: "/teach", label: "Teach Aditi", short: "Teach", icon: "M4 5 H20 V16 H11 L6.5 20 V16 H4Z" },
+  { href: "/teacher", label: "Teacher view", short: "Class", icon: "M5 20 V13 M12 20 V5 M19 20 V9" },
+  { href: "/dashboard", label: "Solve a photo", short: "Photo", icon: "M3 8 H8 L9.5 5 H14.5 L16 8 H21 V19 H3Z M12 10 A3.2 3.2 0 1 0 12.01 10" },
 ];
 
+/** Takes its colours from the field it stands on. On phones the main links sit at the bottom, under the thumb. */
 export function Header({ email }: { email?: string | null }) {
   const router = useRouter();
   const path = usePathname();
@@ -23,40 +25,61 @@ export function Header({ email }: { email?: string | null }) {
   }
 
   return (
-    <header className="bg-page shadow-sm">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-        <Link href="/" className="font-hand text-2xl font-bold text-pen">
-          Aditi
-        </Link>
-        <nav aria-label="Main" className="order-last flex w-full flex-wrap gap-x-5 gap-y-1 text-sm sm:order-none sm:w-auto">
-          {LINKS.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              aria-current={path === link.href ? "page" : undefined}
-              className={`py-1 hover:text-pen ${path === link.href ? "font-semibold text-pen underline decoration-2 underline-offset-8" : "text-ink"}`}
-            >
-              {link.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="ml-auto flex items-center gap-3 text-sm">
-          {email ? (
-            <>
-              <Link href="/admin" className="text-muted hover:text-pen">
-                Review queue
+    <>
+      <header>
+        <div className="mx-auto flex max-w-6xl items-center gap-x-6 px-4 py-3">
+          <Link href="/" className="flex items-center gap-2 font-display text-3xl font-bold">
+            <Aditi className="h-11 w-11" />
+            Aditi
+          </Link>
+          <nav aria-label="Main" className="hidden gap-x-1 text-[0.95rem] sm:flex">
+            {LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={path === link.href ? "page" : undefined}
+                className={`rounded-lg px-3 py-2 ${path === link.href ? "bg-ink font-semibold text-white" : "hover:bg-ink/10"}`}
+              >
+                {link.label}
               </Link>
-              <button type="button" onClick={signOut} className="cursor-pointer text-muted hover:text-pen">
-                Sign out
-              </button>
-            </>
-          ) : (
-            <Link href="/login" className="text-muted hover:text-pen">
-              Sign in
-            </Link>
-          )}
+            ))}
+          </nav>
+          <div className="ml-auto flex items-center gap-4 text-[0.95rem]">
+            {email ? (
+              <>
+                <Link href="/admin" className="py-2 underline-offset-4 hover:underline">
+                  Review queue
+                </Link>
+                <button type="button" onClick={signOut} className="cursor-pointer py-2 underline-offset-4 hover:underline">
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <Link href="/login" className="py-2 underline-offset-4 hover:underline">
+                Sign in
+              </Link>
+            )}
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 bg-ink pb-[env(safe-area-inset-bottom)] text-white sm:hidden"
+      >
+        {LINKS.map((link) => (
+          <Link
+            key={link.href}
+            href={link.href}
+            aria-current={path === link.href ? "page" : undefined}
+            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[0.8rem] ${path === link.href ? "font-semibold text-marigold" : ""}`}
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={link.icon} />
+            </svg>
+            {link.short}
+          </Link>
+        ))}
+      </nav>
+    </>
   );
 }

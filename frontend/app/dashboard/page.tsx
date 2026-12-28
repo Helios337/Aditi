@@ -54,18 +54,18 @@ export default function DashboardPage() {
 
   if (loading || !token) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-desk">
-        <p className="text-sm text-muted">Loading...</p>
+      <div className="field field-marigold flex min-h-dvh items-center justify-center">
+        <p className="text-lg">Loading...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-desk">
+    <div className="field field-marigold min-h-dvh pb-24">
       <Header email={email} />
-      <main className="mx-auto grid max-w-5xl gap-6 px-4 py-8 lg:grid-cols-[1.1fr_0.9fr]">
+      <main className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-[1.1fr_0.9fr]">
         {error ? (
-          <div className="lg:col-span-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+          <div className="lg:col-span-2 sheet p-4 text-red-pen">
             {error}
           </div>
         ) : null}
@@ -80,9 +80,9 @@ export default function DashboardPage() {
           <JoinClass token={token} />
         </div>
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold text-ink">Recent questions</h2>
+          <h2 className="text-2xl">Recent questions</h2>
           {questions.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-rule bg-white p-6 text-sm text-muted">
+            <p className="sheet p-6">
               No questions yet. Upload your first doubt to get started.
             </p>
           ) : (

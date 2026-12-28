@@ -41,9 +41,9 @@ export function QuestionUpload({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="rounded-2xl border border-rule bg-white p-6 shadow-sm">
-      <h2 className="text-lg font-semibold text-ink">Upload a question</h2>
-      <p className="mt-1 text-sm text-muted">
+    <form onSubmit={handleSubmit} className="sheet p-6">
+      <h2 className="text-2xl">Upload a question</h2>
+      <p className="mt-2 text-muted">
         Photograph a JEE maths question. Aditi reads it, solves it, checks the calculation a second way and explains it.
       </p>
 
@@ -58,13 +58,13 @@ export function QuestionUpload({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={preview} alt="Preview" className="max-h-64 rounded-xl border border-rule object-contain" />
         ) : null}
-        {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+        {error ? <p className="text-red-pen">{error}</p> : null}
         <button
           type="submit"
           disabled={!file || loading}
-          className="inline-flex items-center justify-center rounded-xl bg-pen px-4 py-2.5 text-sm font-medium text-white hover:bg-ink disabled:cursor-not-allowed disabled:opacity-50"
+          className="key self-start"
         >
-          {loading ? "Uploading..." : "Submit question"}
+          {loading ? "Uploading…" : "Submit question"}
         </button>
       </div>
     </form>

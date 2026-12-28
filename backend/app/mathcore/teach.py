@@ -139,7 +139,7 @@ def _integral_of_product(r):
 def _abs_ignored(r):
     a = r.randint(1, 3)
     b = a + r.randint(1, 3)
-    return "Evaluate", [f"∫_0^{b} |x - {a}| dx", f"∫_0^{b} (x - {a}) dx", f"[x^2/2 - {a}x]_0^{b}",
+    return "Evaluate", [f"∫_0^{b} |x - {a}| dx", f"∫_0^{b} (x - {a}) dx", f"[x^2/2 - {'' if a == 1 else a}x]_0^{b}",
                         f"{b * b - 2 * a * b}/2"], 2, "I took off the modulus signs so that I could integrate."
 
 

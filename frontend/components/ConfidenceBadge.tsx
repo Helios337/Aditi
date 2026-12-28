@@ -15,7 +15,7 @@ const labels: Record<ConfidenceFlag, string> = {
 export function ConfidenceBadge({ flag }: { flag: ConfidenceFlag }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${styles[flag]}`}
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[0.85rem] font-medium ${styles[flag]}`}
     >
       {labels[flag]}
     </span>

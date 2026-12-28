@@ -32,6 +32,15 @@ flowchart TD
 - **AI models only read photos, write solving plans for photo questions and word explanations.** Students confirm what was read before their working is checked.
 - **"Calculation verified" has a limit.** It means that the result was confirmed by a second method. It cannot prove that the photo was read correctly.
 
+## The look
+
+The screens are built like a geometry box: marigold tin, cobalt ink, green board, white rulers and one red pen.
+
+- **The marble run on the home page is the idea behind the checker.** A value of x rolls down the working, and the line that cannot hold it snaps.
+- **Aditi is drawn in code** (`components/Aditi.tsx`). She watches the marble, and her face follows how the lesson is going.
+- **All motion is CSS and SVG**, with no animation library. It stops when a device asks for reduced motion.
+- On phones, the main links sit at the bottom and maths signs have their own keys.
+
 ## How well it works
 
 Run `python -m tests.accuracy` and `python -m tests.fuzz` in `backend/` to repeat these.

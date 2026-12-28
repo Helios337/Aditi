@@ -61,20 +61,20 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen bg-desk">
+    <div className="field field-marigold min-h-dvh pb-24">
       <Header email={email} />
-      <main className="mx-auto max-w-5xl px-4 py-8">
+      <main className="mx-auto max-w-6xl px-4 py-8">
         <div className="mb-6">
-          <h1 className="text-2xl font-semibold text-ink">Review queue</h1>
-          <p className="mt-1 text-sm text-muted">
+          <h1 className="text-4xl">Review queue</h1>
+          <p className="mt-2 text-lg">
             Manually review flagged answers. Set your email in backend `ADMIN_EMAILS`.
           </p>
         </div>
 
-        {loading ? <p className="text-sm text-muted">Loading...</p> : null}
-        {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+        {loading ? <p className="text-lg">Loading…</p> : null}
+        {error ? <p className="sheet mb-4 p-4 text-red-pen">{error}</p> : null}
 
-        <div className="overflow-hidden rounded-2xl border border-rule bg-white shadow-sm">
+        <div className="sheet overflow-x-auto">
           <table className="min-w-full text-left text-sm">
             <thead className="bg-desk text-muted">
               <tr>
@@ -105,7 +105,7 @@ export default function AdminPage() {
                     <div className="flex gap-2">
                       <a
                         href={`/question/${question.id}`}
-                        className="rounded-lg border border-rule px-2 py-1 text-xs hover:bg-desk"
+                        className="key key-white key-small"
                       >
                         Open
                       </a>
@@ -113,7 +113,7 @@ export default function AdminPage() {
                         <button
                           type="button"
                           onClick={() => handleMarkReviewed(question.id)}
-                          className="rounded-lg bg-pen px-2 py-1 text-xs text-white hover:bg-ink"
+                          className="key key-small"
                         >
                           Mark reviewed
                         </button>
