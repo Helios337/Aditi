@@ -30,17 +30,28 @@ flowchart TD
 | Kind of question | What stands behind the answer |
 |---|---|
 | Maths | SymPy solves it and a different, numeric method must agree |
-| Physics, numerical chemistry | Worked out with units. A formula whose units do not fit is refused and planned again |
+| Anything in words, KG to Class 10 | One AI answers from a web search. A second AI checks the question and the answer against those pages, and the pages are listed |
+| Physics, numerical chemistry (Class 11 and above) | Worked out with units. A formula whose units do not fit is refused and planned again |
 | Chemical equations | Balanced with algebra, then every atom is counted |
-| Biology, English, history, reasons | Nothing can calculate these. Aditi says so, and warns when two AI attempts disagree |
+| Biology, English, history, reasons (Class 11 and above) | Nothing can calculate these. Aditi says so, a second AI checks the answer, and she warns when they disagree |
 
 "Calculation checked" has a limit. It means that the calculation is right. It cannot prove that the question was understood correctly, so the note under each answer says exactly what was calculated.
+
+### The class decides the route
+
+Students choose their class once, when they sign up. They can change it in **My questions**. Without an account, the AI works out the class from the question.
+
+- **KG to Class 10:** web search, then a second AI as the checker.
+- **Class 11, 12, JEE, NEET, or no class chosen:** AI writes the calculation, the solver works it out, and AI checks what cannot be calculated.
+- **Typed maths and chemical equations** always go to the solver, in every class. It is exact and free.
+
+"Checked with web pages" is weaker than "Calculation checked". Two AI models and a web page can all be wrong.
 
 ## The pages
 
 | Page | What it is for | Needs an account |
 |---|---|---|
-| **Ask** (home) | Paste a question, get an answer or hints | No (yes for photos) |
+| **Ask** (home) | Drop, paste or type a question, get an answer or hints | No (yes for photos) |
 | **Check my working** | Marks the first wrong step in your maths and asks a guiding question | No (yes for photos) |
 | **Teach Aditi** | Aditi makes the mistake. You find it, explain it and fix it | No |
 | **My questions** | What you asked before, and joining a class | Yes |
@@ -103,7 +114,11 @@ Open [http://localhost:3000](http://localhost:3000).
 1. Get a key at [openrouter.ai/keys](https://openrouter.ai/keys).
 2. Copy `backend/.env.example` to `backend/.env`, set `OPENROUTER_API_KEY`, and restart the backend.
 
-A question in words uses two AI calls, or three when a plan has to be corrected. The default `openrouter/free` picks any free model that is up, so its quality varies and OpenRouter limits it each day. For better answers, set `OPENROUTER_TEXT_MODEL` to one strong model.
+A question in words uses two to four AI calls. The default `openrouter/free` picks any free model that is up, so its quality varies and OpenRouter limits it each day. For better answers, set `OPENROUTER_TEXT_MODEL` to one strong model, and `OPENROUTER_VERIFY_MODEL` to a different one.
+
+**Web search is not free, even with free models.** A search costs $0.001. With the two cheap models below, a question up to Class 10 cost about $0.002 in December 2026, and other questions about $0.0004.
+We tested 22 questions with known answers, and `deepseek/deepseek-v4.1-flash-1214` for answers and photos with `qwen/qwen4-35b-a3b` as the checker got all of them right.
+Set the daily limits below to match your credit.
 
 ### Turn on accounts, photos and classes
 
@@ -115,7 +130,7 @@ A question in words uses two AI calls, or three when a plan has to be corrected.
 |---|---|
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Database, storage and sign-in checks |
 | `OPENROUTER_API_KEY` | Questions in words, hints and steps, photo reading |
-| `OPENROUTER_VISION_MODEL`, `OPENROUTER_TEXT_MODEL` | Models to use. Check that they are still offered on OpenRouter |
+| `OPENROUTER_VISION_MODEL`, `OPENROUTER_TEXT_MODEL`, `OPENROUTER_VERIFY_MODEL` | Models that read photos, answer, and check. Check that they are still offered on OpenRouter |
 | `GUEST_QUESTIONS_PER_DAY`, `ALL_GUESTS_QUESTIONS_PER_DAY`, `USER_QUESTIONS_PER_DAY` | Daily limits that protect your AI key. Counts are kept in memory, so a restart clears them |
 | `ADMIN_EMAILS` | Who can open `/admin`, separated by commas |
 | `CORS_ORIGINS` | Address of the frontend |
@@ -127,10 +142,21 @@ A question in words uses two AI calls, or three when a plan has to be corrected.
 
 With Docker: copy `.env.example` to `.env`, fill it in, then run `docker compose up --build`.
 
-### Deploy
+### Deploy on Vercel
 
-- **Backend** (Render, Fly.io or similar): deploy `backend/` with its Dockerfile and set `CORS_ORIGINS` to the frontend address.
-- **Frontend** (Vercel): set the root to `frontend/` and set `NEXT_PUBLIC_API_URL` to the backend address.
+`vercel.json` runs the site and the backend in one Vercel project, at one address.
+The site is a Next.js service, and the backend runs from `backend/Dockerfile`.
+Both of these Vercel features, Services and the Container Runtime, were in beta in December 2026.
+
+1. Import the GitHub repository at [vercel.com/new](https://vercel.com/new). Keep the root directory as the top folder.
+2. Add these environment variables: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `OPENROUTER_API_KEY`, the three `OPENROUTER_*_MODEL` names and `ADMIN_EMAILS`.
+   Leave out `NEXT_PUBLIC_API_URL`, `CORS_ORIGINS` and `PORT`.
+3. Deploy, then open `/health` on the new address. It should show `"ai":true`.
+4. In Supabase, open **Authentication > URL Configuration**. Set the Site URL to the new address, and add `https://your-address/**` to the redirect URLs.
+5. Give the OpenRouter key a credit limit that resets daily. The app counts its daily limits in memory, and Vercel clears that memory whenever the backend is idle.
+
+The two halves can also run apart.
+Deploy `backend/` with its Dockerfile on Render, Fly.io or similar, set `CORS_ORIGINS` there to the address of the site, and set `NEXT_PUBLIC_API_URL` on the site to the address of the backend.
 
 ### Demo accounts (optional)
 
@@ -182,6 +208,8 @@ supabase/schema.sql            database tables and access rules
 
 - Questions and working sent without an account are not stored by Aditi.
 - Questions in words, and photos, are sent to the AI model through OpenRouter. Photos are not stored.
+- Up to Class 10, a search based on the question is also sent to the search company Parallel, through OpenRouter.
+- The class chosen at sign-up is kept with the account in Supabase.
 - A teacher sees only students who joined with the class code, under the name each student typed, and only work checked after joining.
 
 ## Licence

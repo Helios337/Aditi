@@ -86,7 +86,10 @@ def mentions(sentence: str, result: str) -> bool:
                 break
             except MathParseError:
                 continue
-    wanted = [_read(p) for p in _parts(split_letter(result)[1])]
+    parts = _parts(split_letter(result)[1])
+    if parts and all(re.search(rf"(?<![\w./^-]){re.escape(p)}(?!\w|[/^]|\.\d)", sentence) for p in parts):
+        return True  # written in the same way, such as 1/6
+    wanted = [_read(p) for p in parts]
     if not wanted or None in wanted:
         return False
     try:
@@ -105,6 +108,10 @@ def _equation(text: str):
         return None
 
 
+def _is_prose(text: str) -> bool:
+    return len(re.findall(r"[A-Za-z]{2,}", text)) >= 3
+
+
 def same_answer(a: str, b: str, tolerance: float = 0.02) -> bool | None:
     """True, False, or None when the two texts cannot be compared, such as two sentences."""
     (a_letter, a), (b_letter, b) = split_letter(a), split_letter(b)
@@ -119,14 +126,16 @@ def same_answer(a: str, b: str, tolerance: float = 0.02) -> bool | None:
     ours, theirs = [_read(p) for p in _parts(a)], [_read(p) for p in _parts(b)]
     if not ours or not theirs or None in ours or None in theirs:
         return None
+    # A sentence holds other numbers too, so it only disagrees when the result is nowhere in it.
+    different = None if (_is_prose(b) and mentions(b, a)) or (_is_prose(a) and mentions(a, b)) else False
     if len(ours) != len(theirs):
-        return False
+        return different
     try:
         left = list(theirs)
         for item in ours:
             match = next((t for t in left if _same_part(item, t, tolerance)), None)
             if match is None:
-                return False
+                return different
             left.remove(match)
         return True
     except (cmp.CannotCheck, TypeError, AttributeError, ValueError, OverflowError):

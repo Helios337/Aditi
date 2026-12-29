@@ -19,6 +19,9 @@ export interface Answer {
   /** First line and task for "Check my working". */
   work: { line: string; task: string } | null;
   used_ai: boolean;
+  /** What stands behind a "verified" answer. Missing on answers saved before this was added. */
+  checked_by?: "calculation" | "web" | null;
+  sources?: { url: string; title: string }[];
 }
 
 export interface Question {

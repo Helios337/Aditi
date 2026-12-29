@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Aditi } from "@/components/Aditi";
 import { Header } from "@/components/Header";
 import { createClient } from "@/lib/supabase/client";
+import { LEVELS } from "@/lib/levels";
 
 const ACCOUNTS_READY = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
@@ -45,6 +46,7 @@ function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [level, setLevel] = useState("");
   const [isSignUp, setIsSignUp] = useState(false);
   const [loading, setLoading] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -91,6 +93,7 @@ function LoginForm() {
         password,
         options: {
           emailRedirectTo: `${window.location.origin}/dashboard`,
+          data: { level },
         },
       });
       setLoading(false);
@@ -188,6 +191,32 @@ function LoginForm() {
               className="w-full rounded-xl border border-rule bg-white h-11 px-3 text-ink placeholder:text-muted outline-none ring-pen focus:ring-2"
             />
           </div>
+
+          {isSignUp ? (
+            <div>
+              <label htmlFor="level" className="mb-1 block text-sm font-medium text-ink">
+                Which class are you in?
+              </label>
+              <select
+                id="level"
+                required
+                value={level}
+                onChange={(event) => setLevel(event.target.value)}
+                className="h-11 w-full rounded-xl border border-rule bg-white px-3 text-ink outline-none ring-pen focus:ring-2"
+              >
+                <option value="" disabled>
+                  Choose your class
+                </option>
+                {LEVELS.filter((option) => option.value !== "auto").map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+                <option value="auto">I am a teacher or parent</option>
+              </select>
+              <p className="mt-1 text-sm text-muted">You are asked only once. You can change it later in My questions.</p>
+            </div>
+          ) : null}
 
           {message ? (
             <p

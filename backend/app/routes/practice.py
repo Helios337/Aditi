@@ -3,7 +3,8 @@
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 
 from app.auth import AuthUser, get_current_user, get_optional_user
 from app.mathcore.checker import check_working
@@ -46,14 +47,13 @@ def _save_attempt(user_id: str, lines: list[str], report: dict) -> None:
 @router.post("/check")
 async def check(
     payload: CheckRequest,
-    background: BackgroundTasks,
     user: Annotated[AuthUser | None, Depends(get_optional_user)],
 ) -> dict:
     report = await _maths(check_working, payload.lines, payload.task)
     mistake = report["misconception"]
-    report["practice"] = practice_for(mistake["id"]) if mistake else None
+    report["practice"] = practice_for(mistake["id"], payload.lines[0]) if mistake else None
     if user:
-        background.add_task(_save_attempt, user.user_id, payload.lines, report)
+        await run_in_threadpool(_save_attempt, user.user_id, payload.lines, report)
     return report
 
 

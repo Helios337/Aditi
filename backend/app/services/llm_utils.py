@@ -29,6 +29,8 @@ def friendly_llm_error(exc: BaseException) -> str:
             "https://openrouter.ai/keys and set OPENROUTER_API_KEY in .env, "
             "then restart the backend."
         )
+    if "api error 402" in message or "key limit" in message:
+        return "The AI credit for this server has run out. Typed maths still works."
     if is_rate_limit_error(exc):
         return (
             "OpenRouter API rate limit reached. Wait a minute, then ask again. "

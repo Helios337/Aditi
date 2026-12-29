@@ -35,7 +35,7 @@ export function AnswerSheet({
           <span className="capitalize">{answer.subject}</span>
           {answer.topic ? `, ${answer.topic}` : ""}
         </p>
-        {open ? <ConfidenceBadge flag={answer.flag} reviewed={reviewed} /> : null}
+        {open ? <ConfidenceBadge flag={answer.flag} reviewed={reviewed} web={answer.checked_by === "web"} /> : null}
       </div>
 
       {open ? (
@@ -72,6 +72,20 @@ export function AnswerSheet({
               </li>
             ))}
           </ol>
+          {answer.sources?.length ? (
+            <div className="mt-6">
+              <h3 className="font-display text-xl font-bold">Web pages used</h3>
+              <ul className="mt-2 space-y-1">
+                {answer.sources.map((source) => (
+                  <li key={source.url} className="truncate">
+                    <a href={source.url} target="_blank" rel="noopener noreferrer nofollow" className="text-pen underline underline-offset-4">
+                      {source.title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {answer.trap ? (
             <p className="mt-6 rounded-xl bg-desk p-4">
               <strong>Watch out.</strong> <Prose chemistry={chemistry}>{answer.trap}</Prose>

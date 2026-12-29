@@ -19,7 +19,7 @@ const CHECKS = [
   { kind: "Maths", sample: "x^2 - 5x + 6 = 0", how: "Algebra software solves it, and a second method has to agree." },
   { kind: "Physics", sample: "v = u + at", how: "The numbers are worked out with their units. A formula with the wrong units is refused." },
   { kind: "Chemistry", sample: "4Fe + 3O2 -> 2Fe2O3", how: "Every atom is counted on both sides of the equation." },
-  { kind: "Biology, English and the rest", sample: "Why are leaves green?", how: "No calculation can check these. Aditi tells you so, and says when two attempts disagree." },
+  { kind: "Biology, English and the rest", sample: "Why are leaves green?", how: "Up to Class 10, Aditi looks it up and a second AI compares the answer with the web pages. Above that, a second AI checks it." },
 ];
 
 export default function Home() {

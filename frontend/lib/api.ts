@@ -1,6 +1,8 @@
 import type { AdminQuestionSummary, Answer, CheckReport, ClassRoom, ClassSummary, Puzzle, Question, TeachReply } from "./types";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+// On Vercel the site and the API share one address, so a production build needs no URL.
+const API_URL = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "production" ? "" : "http://localhost:8000");
+const LARGEST_UPLOAD = 3_000_000; // Vercel refuses requests over 4.5 MB
 
 function errorMessage(body: string, status: number): string {
   try {
@@ -32,9 +34,23 @@ export function checkWorking(token: string | null, lines: string[], task: string
   return apiFetch<CheckReport>("/api/check", token, { method: "POST", body: JSON.stringify({ lines, task }) });
 }
 
-export function readWorking(token: string, file: File) {
+/** Phone photos are often too big to upload. Text stays readable at 2000 pixels. */
+async function shrink(file: File): Promise<Blob> {
+  if (file.size <= LARGEST_UPLOAD) return file;
+  const image = await createImageBitmap(file).catch(() => {
+    throw new Error("I could not open this picture. Try a JPG or PNG.");
+  });
+  const scale = Math.min(1, 2000 / Math.max(image.width, image.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(image.width * scale);
+  canvas.height = Math.round(image.height * scale);
+  canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob ?? file), "image/jpeg", 0.85));
+}
+
+export async function readWorking(token: string, file: File) {
   const body = new FormData();
-  body.append("image", file);
+  body.append("image", await shrink(file), "photo");
   return apiFetch<{ lines: string[]; confidence: number }>("/api/read-working", token, { method: "POST", body });
 }
 
@@ -70,13 +86,14 @@ export function joinClass(token: string, code: string, displayName: string) {
   });
 }
 
-export function askQuestion(token: string | null, question: string, level: string) {
-  return apiFetch<Answer>("/api/ask", token, { method: "POST", body: JSON.stringify({ question, level }) });
+export function askQuestion(token: string | null, question: string, level: string, subject?: string) {
+  return apiFetch<Answer>("/api/ask", token, { method: "POST", body: JSON.stringify({ question, level, subject: subject || undefined }) });
 }
 
-export function readQuestion(token: string, file: File) {
+export async function readQuestion(token: string, file: File, subject?: string) {
   const body = new FormData();
-  body.append("image", file);
+  body.append("image", await shrink(file), "photo");
+  if (subject) body.append("subject", subject);
   return apiFetch<{ text: string; confidence: number; needs_diagram: boolean }>("/api/read-question", token, {
     method: "POST",
     body,

@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     openrouter_base_url: str = "https://openrouter.ai/api/v1/chat/completions"
     openrouter_vision_model: str = "openrouter/free"
     openrouter_text_model: str = "openrouter/free"
+    openrouter_verify_model: str = "openrouter/free"
     openrouter_site_url: str = "https://github.com/Helios337/Aditi"
     openrouter_site_name: str = "Aditi"
 

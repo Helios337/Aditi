@@ -2,6 +2,7 @@
 
 import json
 
+import httpx
 import pytest
 
 from app.config import get_settings
@@ -11,7 +12,7 @@ from app.mathcore.plan import PlanError, match_option, run_plan
 from app.mathcore.quick import basic_lesson, read, starting_line
 from app.mathcore.units import UnitError, parse_quantity, parse_unit
 from app.routes import ask as ask_route
-from app.services import llm
+from app.services import llm, openrouter_client
 from app.services.limits import DailyLimit
 from tests.test_api import as_user, client, database  # noqa: F401  (fixtures)
 
@@ -163,6 +164,7 @@ def model(monkeypatch, database):  # noqa: F811
 
     monkeypatch.setattr(get_settings(), "openrouter_api_key", "k")
     monkeypatch.setattr(llm, "openrouter_chat_completion", complete)
+    monkeypatch.setattr(llm, "openrouter_web_completion", lambda **request: (complete(**request), PAGES))
     monkeypatch.setattr(ask_route, "get_supabase", lambda: database)
     monkeypatch.setattr(ask_route, "ai_questions", DailyLimit())
     return fake
@@ -171,6 +173,14 @@ def model(monkeypatch, database):  # noqa: F811
 def lesson(answer, **extra):
     return {"answer": answer, "hints": ["h1", "h2", "h3"], "steps": [{"text": "s1", "why": "w1"}, {"text": "s2", "why": "w2"}],
             "trap": "t", "practice": "p", **extra}
+
+
+PAGES = [{"url": "https://ncert.nic.in/a", "title": "NCERT", "excerpt": "Chlorophyll is green."}]
+LEAVES = "Why do most leaves look green?"
+
+
+def check(verdict="correct", supported=True, problem=None, reason="Because."):
+    return {"question_problem": problem, "verdict": verdict, "supported": supported, "reason": reason}
 
 
 def ask(client, question, level="auto", **kwargs):  # noqa: F811
@@ -197,11 +207,11 @@ def test_word_questions_say_that_ai_is_missing(client):  # noqa: F811
 
 def test_physics_question_is_calculated_and_taught(client, model):  # noqa: F811
     model.replies = [CAR_PLAN, lesson("The car reaches 10 m/s")]
-    body = ask(client, CAR, "9").json()
+    body = ask(client, CAR, "11").json()
     assert (body["flag"], body["answer"], body["subject"]) == ("verified", "The car reaches 10 m/s", "physics")
     assert "What was checked: 10 m/s." in body["note"]
     assert body["steps"][0] == {"text": "s1", "why": "w1"} and len(body["hints"]) == 3
-    assert "Class 9" in model.asked[0] and "Class 9" in model.asked[1]
+    assert "Class 11" in model.asked[0] and "Class 11" in model.asked[1]
 
 
 def test_every_part_of_a_question_is_calculated(client, model):  # noqa: F811
@@ -235,6 +245,80 @@ def test_fact_question_is_never_called_verified(client, model):  # noqa: F811
 
     model.replies = [{**first, "llm_answer": "It is where cells respire."}, lesson("It makes ATP from glucose.")]
     assert "textbook" in ask(client, "What does a mitochondrion do?").json()["note"]
+
+
+@pytest.mark.parametrize("result, sentence, stated", [
+    ("1/6", "1/6. The curves meet at x = 0 and x = 1, and on that interval x is above x^2.", True),
+    ("1/6", "Intersections: x^2 = x gives x = 0, 1. Area = 1/2 - 1/3 = 1/6", True),
+    ("10 m/s", "The speed at the bottom is 10 m/s. Energy conservation gives v = sqrt(2gh) = 10 m/s", True),
+    ("2", "The pH of 0.01 M HCl is 2.", True),
+    ("2 ohm", "2 ohm. For parallel resistors, 1/R = 1/6 + 1/3 = 1/2", True),
+    ("1/6", "The curves meet at x = 0 and x = 1, so the area is 1/3", False),
+    ("2", "The pH of 0.02 M HCl is 1.7", False),
+    ("1/6", "The curves meet at two points and the area is 11/6, or 1/60", False),
+])
+def test_an_explained_answer_is_not_a_different_answer(result, sentence, stated):
+    assert mentions(sentence, result) is stated
+    for same in (same_answer(result, sentence), same_answer(sentence, result)):
+        assert same is not False if stated else same is not True
+
+
+def test_a_missing_solution_is_still_a_different_answer():
+    assert same_answer("x = 5", "x = 0 or x = 5") is False
+
+
+@pytest.mark.parametrize("reply, flag, note", [
+    (check(), "verified", "web pages below"),
+    (check(supported=False), "unverified", "did not confirm"),
+    (check("wrong", reason="It is chlorophyll."), "needs_review", "It is chlorophyll."),
+    (check("unsure"), "unverified", "could not be checked"),
+    (check(problem="The figure is missing."), "needs_review", "The figure is missing."),
+    (RuntimeError("OpenRouter API error 500"), "unverified", "could not be checked"),
+])
+def test_up_to_class_10_the_web_answers_and_a_second_model_checks(client, model, reply, flag, note):  # noqa: F811
+    model.replies = [lesson("Chlorophyll", subject="Biology", topic="Leaves"), reply]
+    body = ask(client, LEAVES, "7").json()
+    assert body["flag"] == flag and note in body["note"]
+    assert body["checked_by"] == ("web" if flag == "verified" else None)
+    assert (body["subject"], body["sources"]) == ("biology", [{"url": "https://ncert.nic.in/a", "title": "NCERT"}])
+    assert "Chlorophyll is green." in model.asked[1]  # the check sees the pages, not only the answer
+
+
+@pytest.mark.parametrize("level, calls", [("kg", 2), ("10", 2), ("11", 3), ("12", 3), ("jee", 3), ("neet", 3), ("auto", 3)])
+def test_the_class_decides_how_a_question_is_answered(client, model, level, calls):  # noqa: F811
+    plan = {"subject": "biology", "plan": [], "llm_answer": "Carotene"}
+    model.replies = [lesson("Chlorophyll"), check()] if calls == 2 else [plan, lesson("Chlorophyll"), check()]
+    body = ask(client, LEAVES, level).json()
+    assert len(model.asked) == calls and bool(body["sources"]) == (calls == 2)
+
+
+def test_typed_maths_is_calculated_in_every_class(client, model):  # noqa: F811
+    model.replies = [lesson("360")]
+    assert ask(client, "24 x 15", "4").json()["checked_by"] == "calculation"
+
+
+def test_two_answers_in_words_are_compared_by_a_checking_model(client, model):  # noqa: F811
+    model.replies = [{"subject": "biology", "plan": [], "llm_answer": "Chlorophyll"}, lesson("Carotene"),
+                     check("wrong", reason="The pigment is chlorophyll.")]
+    body = ask(client, LEAVES, "neet").json()
+    assert body["flag"] == "needs_review" and "The pigment is chlorophyll." in body["note"]
+
+
+def test_a_web_answer_is_not_saved_as_calculated(client, model, database):  # noqa: F811
+    model.replies = [lesson("Chlorophyll"), check()]
+    ask(client, LEAVES, "7", headers=as_user("asha"))
+    row = database.tables["questions"][0]
+    assert (row["confidence_flag"], row["verified"], row["solver_used"]) == ("verified", False, "llm_only")
+
+
+def test_only_web_links_are_kept_as_sources(monkeypatch):
+    notes = [{"url_citation": {"url": url, "title": "t", "content": "c"}}
+             for url in ("javascript:alert(1)", "https://www.a.in/x", "https://www.a.in/x")]
+    reply = {"choices": [{"message": {"content": "{}", "annotations": notes}}]}
+    monkeypatch.setattr(openrouter_client.httpx, "post", lambda *_, **__: httpx.Response(200, json=reply))
+    monkeypatch.setattr(get_settings(), "openrouter_api_key", "k")
+    _, pages = openrouter_client.openrouter_web_completion(model="m", messages=[])
+    assert [(page["url"], page["title"]) for page in pages] == [("https://www.a.in/x", "a.in: t")]
 
 
 def test_two_different_answers_are_flagged(client, model):  # noqa: F811
@@ -290,3 +374,15 @@ def test_photo_of_a_question_is_read_but_not_answered(client, model):  # noqa: F
     files = {"image": ("a.png", b"x", "image/png")}
     body = client.post("/api/read-question", files=files, headers=as_user("asha")).json()
     assert body == {"text": "Find 1+1", "confidence": 0.9, "needs_diagram": False}
+
+
+def test_the_subject_of_a_photo_reaches_the_model(client, model):  # noqa: F811
+    files = {"image": ("a.png", b"x", "image/png")}
+    model.replies = [{"text": "Balance it", "confidence": 0.9}, lesson("Done"), check()]
+    reply = client.post("/api/read-question", files=files, data={"subject": "chemistry"}, headers=as_user("asha"))
+    assert reply.status_code == 200
+    body = client.post("/api/ask", json={"question": "Why does iron rust?", "level": "8", "subject": "chemistry"}).json()
+    assert body["subject"] == "chemistry"
+    assert "subject is chemistry" in model.asked[0] and "subject is chemistry" in model.asked[1]
+    bad = client.post("/api/read-question", files=files, data={"subject": "magic"}, headers=as_user("asha"))
+    assert bad.status_code == 422

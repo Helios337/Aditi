@@ -6,8 +6,10 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Header } from "@/components/Header";
 import { JoinClass } from "@/components/JoinClass";
+import { MyClass } from "@/components/MyClass";
 import { QuestionCard } from "@/components/QuestionCard";
 import { listQuestions } from "@/lib/api";
+import { accountLevel } from "@/lib/levels";
 import { createClient } from "@/lib/supabase/client";
 import type { Question } from "@/lib/types";
 
@@ -15,6 +17,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const [token, setToken] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
+  const [level, setLevel] = useState<string | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +42,7 @@ export default function DashboardPage() {
 
       setToken(session.access_token);
       setEmail(session.user.email ?? null);
+      setLevel(accountLevel(session.user.user_metadata.level));
 
       try {
         await refreshQuestions(session.access_token);
@@ -83,6 +87,7 @@ export default function DashboardPage() {
           )}
         </section>
         <div>
+          <MyClass saved={level} />
           <JoinClass token={token} />
         </div>
       </main>

@@ -9,6 +9,8 @@ for models known to support it. Callers in this app gate JSON mode so free
 models without structured-output support fall back to prompt-only JSON.
 """
 
+import re
+
 import httpx
 
 from app.config import get_settings
@@ -37,6 +39,37 @@ def openrouter_chat_completion(
     max_tokens: int = 8192,
     json_mode: bool = False,
 ) -> str:
+    return _complete(model=model, messages=messages, temperature=temperature, top_p=top_p,
+                     max_tokens=max_tokens, json_mode=json_mode)["content"]
+
+
+def openrouter_web_completion(*, model: str, messages: list[dict]) -> tuple[str, list[dict]]:
+    """Let the model search the web once. Returns its reply and the pages: url, title and an excerpt."""
+    # The engine is fixed, because a model's own search can cost more and cannot always be capped.
+    search = {"type": "openrouter:web_search",
+              "parameters": {"engine": "parallel", "mode": "fast", "max_results": 4, "max_uses": 1, "max_characters": 1500}}
+    message = _complete(model=model, messages=messages, temperature=0.2, tools=[search])
+    pages: dict[str, dict] = {}
+    for note in message.get("annotations") or []:
+        page = note.get("url_citation") or {}
+        url = str(page.get("url") or "")
+        if site := re.match(r"https?://(?:www\.)?([\w.-]+)", url):  # these become links on the page
+            pages.setdefault(url, {"url": url, "title": f"{site[1]}: {page.get('title') or 'web page'}"[:150],
+                                   "excerpt": str(page.get("content") or "")[:1500]})
+    return message["content"], list(pages.values())[:4]
+
+
+def _complete(
+    *,
+    model: str,
+    messages: list[dict],
+    temperature: float,
+    top_p: float = 0.95,
+    max_tokens: int = 8192,
+    json_mode: bool = False,
+    tools: list[dict] | None = None,
+) -> dict:
+    """Return the reply message, which always has content."""
     settings = get_settings()
     api_key = settings.openrouter_api_key
     if not api_key:
@@ -52,6 +85,9 @@ def openrouter_chat_completion(
     }
     if json_mode and _supports_json_mode(model):
         payload["response_format"] = {"type": "json_object"}
+
+    if tools:
+        payload["tools"] = tools
 
     response = httpx.post(
         settings.openrouter_base_url or OPENROUTER_CHAT_URL,
@@ -77,7 +113,7 @@ def openrouter_chat_completion(
         raise RuntimeError(
             "OpenRouter API returned no choices (image content may have been filtered or undecodable)."
         )
-    content = choices[0].get("message", {}).get("content")
-    if not content:
+    message = choices[0].get("message") or {}
+    if not message.get("content"):
         raise RuntimeError("OpenRouter API returned an empty response")
-    return content
+    return message
