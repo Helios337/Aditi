@@ -3,12 +3,31 @@
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { AnswerSheet } from "@/components/AnswerSheet";
 import { ConfidenceBadge } from "@/components/ConfidenceBadge";
 import { Header } from "@/components/Header";
 import { ReviewForm } from "@/components/ReviewForm";
 import { getQuestion } from "@/lib/api";
 import { createClient } from "@/lib/supabase/client";
-import { isWorking, type Question } from "@/lib/types";
+import type { Answer, Question } from "@/lib/types";
+
+/** The saved answer with the reviewer's changes. An answer that was held back shows no result and no steps. */
+function reviewedAnswer(question: Question, answer: Answer): Answer {
+  const heldBack = question.confidence_flag === "needs_review";
+  const lines = heldBack ? [] : (question.explanation ?? "").split("\n").filter((line) => line.trim());
+  return {
+    ...answer,
+    answer: question.final_answer ?? null,
+    flag: question.confidence_flag,
+    note: heldBack ? "A person has reviewed this answer and held it back." : "A person has reviewed this answer.",
+    steps: lines.map((line, index) => {
+      const text = line.replace(/^\d+\.\s+/, "");
+      const original = answer.steps[index];
+      return { text, why: original?.text === text ? original.why : "" };
+    }),
+    trap: heldBack ? null : answer.trap,
+  };
+}
 
 export default function QuestionPage() {
   const params = useParams<{ id: string }>();
@@ -20,61 +39,76 @@ export default function QuestionPage() {
 
   useEffect(() => {
     let active = true;
-    let loaded = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let interval: ReturnType<typeof setInterval> | undefined;
 
     async function load() {
+      const supabase = createClient();
       const {
         data: { session },
-      } = await createClient().auth.getSession();
-      if (!active) return;
+      } = await supabase.auth.getSession();
+
       if (!session) {
         router.push("/login");
         return;
       }
-      setEmail(session.user.email ?? null);
-      setToken(session.access_token);
 
-      let again = false;
+      if (active) {
+        setEmail(session.user.email ?? null);
+        setToken(session.access_token);
+      }
+
       try {
         const data = await getQuestion(session.access_token, params.id);
-        if (!active) return;
-        setQuestion(data);
-        setError(null);
-        loaded = true;
-        again = isWorking(data.status);
+        if (active) {
+          setQuestion(data);
+          setError(null);
+        }
+        if (data.status === "pending" || data.status === "processing") {
+          interval = setInterval(async () => {
+            const updated = await getQuestion(session.access_token, params.id);
+            if (active) setQuestion(updated);
+            if (updated.status === "completed" || updated.status === "failed") {
+              clearInterval(interval);
+            }
+          }, 3000);
+        }
       } catch (err) {
-        if (!active) return;
-        setError(err instanceof Error ? err.message : "Failed to load question");
-        again = loaded; // a short network problem must not stop the updates
+        if (active) setError(err instanceof Error ? err.message : "Failed to load question");
       }
-      if (again) timer = setTimeout(load, 3000);
     }
 
     load();
     return () => {
       active = false;
-      clearTimeout(timer);
+      if (interval) clearInterval(interval);
     };
   }, [params.id, router]);
 
   return (
-    <div className="min-h-screen bg-zinc-50">
+    <div className="field field-marigold min-h-dvh pb-24">
       <Header email={email} />
       <main className="mx-auto max-w-3xl px-4 py-8">
-        {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+        {error ? <p className="sheet p-4 text-red-pen">{error}</p> : null}
         {!question ? (
-          error ? null : <p className="text-sm text-zinc-500">Loading question...</p>
+          error ? null : <p className="text-lg">Loading question…</p>
+        ) : question.answer ? (
+          <>
+            <p className="speech mb-6 text-lg before:hidden">{question.answer.question}</p>
+            <AnswerSheet
+              answer={question.reviewed ? reviewedAnswer(question, question.answer) : question.answer}
+              reviewed={question.reviewed}
+            />
+          </>
         ) : (
-          <article className="space-y-6 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
+          <article className="sheet space-y-6 p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-sm uppercase tracking-wide text-zinc-400">{question.status}</p>
-                <h1 className="text-2xl font-semibold text-zinc-900">
+                <p className="text-muted capitalize">{question.status}</p>
+                <h1 className="text-3xl">
                   {question.topic || "Your question"}
                 </h1>
               </div>
-              <ConfidenceBadge flag={question.confidence_flag} status={question.status} />
+              <ConfidenceBadge flag={question.confidence_flag} reviewed={question.reviewed} />
             </div>
 
             {question.image_url ? (
@@ -82,21 +116,21 @@ export default function QuestionPage() {
               <img
                 src={question.image_url}
                 alt="Uploaded question"
-                className="max-h-96 w-full rounded-xl border border-zinc-200 object-contain"
+                className="max-h-96 w-full rounded-xl border border-rule object-contain"
               />
             ) : null}
 
             <section>
-              <h2 className="text-sm font-medium text-zinc-700">OCR text</h2>
-              <pre className="mt-2 whitespace-pre-wrap rounded-xl bg-zinc-50 p-4 text-sm text-zinc-700">
-                {question.ocr_text || (isWorking(question.status) ? "Reading the photo..." : "No text was read.")}
+              <h2 className="text-xl">What Aditi read</h2>
+              <pre className="mt-2 whitespace-pre-wrap rounded-xl bg-desk p-4 font-hand text-lg text-pen">
+                {question.ocr_text || "Reading your photo…"}
               </pre>
             </section>
 
             {question.final_answer ? (
               <section>
-                <h2 className="text-sm font-medium text-zinc-700">Answer</h2>
-                <p className="mt-2 rounded-xl bg-emerald-50 p-4 text-lg font-medium text-emerald-900">
+                <h2 className="text-xl">Answer</h2>
+                <p className="mt-2 rounded-xl bg-emerald-50 p-4 text-2xl font-semibold text-emerald-900">
                   {question.final_answer}
                 </p>
               </section>
@@ -105,7 +139,7 @@ export default function QuestionPage() {
                 <p className="font-medium">Processing failed</p>
                 <p className="mt-2">{question.error_message || "Please try uploading again."}</p>
               </section>
-            ) : question.status === "completed" && question.confidence_flag === "needs_review" ? (
+            ) : question.confidence_flag === "needs_review" ? (
               <section className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
                 This answer needs manual review. Working explanation is shown below, but no verified
                 final answer is displayed yet.
@@ -114,8 +148,8 @@ export default function QuestionPage() {
 
             {question.explanation ? (
               <section>
-                <h2 className="text-sm font-medium text-zinc-700">Explanation</h2>
-                <div className="prose prose-sm mt-2 max-w-none whitespace-pre-wrap text-zinc-700">
+                <h2 className="text-xl">Explanation</h2>
+                <div className="mt-2 whitespace-pre-wrap text-ink">
                   {question.explanation}
                 </div>
               </section>
@@ -125,19 +159,16 @@ export default function QuestionPage() {
               <p className="text-sm text-rose-600">{question.error_message}</p>
             ) : null}
 
-            <div className="flex flex-wrap gap-3 text-xs text-zinc-500">
+            <div className="flex flex-wrap gap-3 text-[0.9rem] text-muted">
               {question.solver_used ? <span>Solver: {question.solver_used}</span> : null}
               {question.ocr_confidence != null ? (
                 <span>OCR confidence: {(question.ocr_confidence * 100).toFixed(0)}%</span>
               ) : null}
-              {question.verified ? <span>SymPy verified</span> : null}
-              {question.reviewed && question.final_answer ? <span>Checked by a person</span> : null}
+              {question.verified ? <span>Calculation checked twice. Compare the question text with your photo.</span> : null}
             </div>
           </article>
         )}
-        {question?.can_review && token && !isWorking(question.status) ? (
-          <ReviewForm question={question} token={token} onSaved={setQuestion} />
-        ) : null}
+        {question?.can_review && token ? <ReviewForm question={question} token={token} onSaved={setQuestion} /> : null}
       </main>
     </div>
   );

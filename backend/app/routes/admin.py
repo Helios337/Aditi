@@ -51,7 +51,7 @@ async def review_question(
     supabase = get_supabase()
     found = (
         supabase.table("questions")
-        .select("status, final_answer, confidence_flag")
+        .select("final_answer, confidence_flag")
         .eq("id", str(question_id))
         .limit(1)
         .execute()
@@ -59,9 +59,6 @@ async def review_question(
     if not found.data:
         raise HTTPException(status_code=404, detail="Question not found")
     question = found.data[0]
-    if question["status"] in {"pending", "processing"}:
-        # The pipeline would overwrite the review when it finishes.
-        raise HTTPException(status_code=409, detail="This question is still being processed. Try again in a moment.")
 
     flag = payload.confidence_flag or question["confidence_flag"]
     answer = question["final_answer"] if payload.final_answer is None else payload.final_answer.strip()
@@ -80,7 +77,7 @@ async def review_question(
     if payload.explanation is not None:
         update_payload["explanation"] = payload.explanation.strip()
     if answer != question["final_answer"]:
-        update_payload["verified"] = False  # SymPy checked the old answer, not this one
+        update_payload["verified"] = False  # the solver checked the old answer, not this one
     if answer:
         update_payload |= {"status": "completed", "error_message": None}
 

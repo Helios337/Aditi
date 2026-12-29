@@ -1,62 +1,49 @@
-"""SymPy decides whether an answer is shown as verified, so a wrong answer must never pass."""
-
 import pytest
 
+from app.mathcore.plan import PlanError, match_option, run_plan
 from app.models import ProblemModel
+from app.services.llm import _extract_json
 from app.services.solver import solve_problem
+from tests.jee_plans import JEE_PLANS
 
 
-def solve(question_type: str, expression: str | None, **extra):
-    return solve_problem(
-        ProblemModel(
-            subject="math", topic="test", question_type=question_type, sympy_expression=expression, **extra
-        )
-    )
+@pytest.mark.parametrize("question, level, plan, answer", JEE_PLANS, ids=[p[0][:50] for p in JEE_PLANS])
+def test_jee_plans(question, level, plan, answer):
+    result = run_plan(plan)
+    assert match_option(result.value, {"A": answer})[0] == "A", result.text
+    assert result.verified
 
 
-@pytest.mark.parametrize(
-    "question_type,expression,answer",
-    [
-        ("solve_equation", "2*x + 3 = 7", "2"),
-        ("solve_equation", "2x = 6", "3"),
-        ("solve_equation", "x^2 + 3*x - 4 = 0", "-4, 1"),
-        ("solve_equation", "x**2 + 3*x - 4", "-4, 1"),
-        ("other", "3*x = 12", "4"),
-        ("solve_equation", r"\frac{x}{2} = 5", "10"),
-        ("differentiate", "x**3", "3*x**2"),
-        ("integrate", "2*x", "x**2"),
-        ("simplify", "(x**2 - 1)/(x - 1)", "x + 1"),
-        ("simplify", r"\frac{\sqrt{16}}{2}", "2"),
-    ],
-)
-def test_solved_and_verified(question_type, expression, answer):
-    result = solve(question_type, expression)
-    assert result.final_answer == answer, result.solve_steps
-    assert result.verified and result.confidence_flag == "verified"
+@pytest.mark.parametrize("plan", [
+    [], [{"op": "system", "expr": "x"}], [{"op": "evaluate", "expr": "r_5+1"}],
+    [{"op": "limit", "expr": "|x|/x", "point": "0"}], [{"op": "maximum", "expr": "x^2"}],
+    [{"op": "evaluate"}],
+])
+def test_bad_plans_are_refused(plan):
+    with pytest.raises(PlanError):
+        run_plan(plan)
 
 
-def test_limit_uses_the_point_from_the_question():
-    result = solve("limit", "(x**2 - 1)/(x - 1)", limit_point="1")
-    assert result.final_answer == "2" and result.confidence_flag == "verified"
-    assert solve("limit", "1/x", limit_point="oo").final_answer == "0"
+LIMIT = [{"op": "limit", "expr": "(x^2-4)/(x-2)", "point": "2"}]
 
 
-def test_limit_without_a_point_goes_to_review():
-    result = solve("limit", "(x**2 - 1)/(x - 1)")
-    assert result.confidence_flag == "needs_review" and result.final_answer is None
+def test_answer_must_be_one_of_the_options():
+    right = solve_problem(ProblemModel(plan=LIMIT, options={"A": "2", "B": "4", "C": "0", "D": "1"}))
+    assert (right.confidence_flag, right.final_answer) == ("verified", "(B) 4")
+    wrong = solve_problem(ProblemModel(plan=LIMIT, options={"A": "2", "B": "3", "C": "0", "D": "1"}))
+    assert wrong.confidence_flag == "needs_review"
 
 
-def test_equation_without_a_solution_goes_to_review():
-    result = solve("solve_equation", "x = x + 1")
-    assert result.confidence_flag == "needs_review" and result.final_answer is None
+def test_disagreement_with_the_model_needs_review():
+    assert solve_problem(ProblemModel(plan=LIMIT, llm_answer="7")).confidence_flag == "needs_review"
+    assert solve_problem(ProblemModel(plan=LIMIT, llm_answer="4")).confidence_flag == "verified"
 
 
-def test_model_answer_alone_is_never_verified():
-    for expression in (None, "this is not maths ((("):
-        result = solve("other", expression, llm_answer="42")
-        assert result.final_answer == "42"
-        assert result.confidence_flag == "unverified" and not result.verified
+def test_answer_without_a_plan_is_never_verified():
+    result = solve_problem(ProblemModel(llm_answer="42"))
+    assert (result.verified, result.confidence_flag) == (False, "unverified")
 
 
-def test_nothing_to_solve_goes_to_review():
-    assert solve("other", None).confidence_flag == "needs_review"
+def test_json_is_found_in_messy_replies():
+    assert _extract_json('<think>{maybe}</think>```json\n{"a": 1}\n```') == {"a": 1}
+    assert _extract_json(r'{"text": "\sqrt{x}"}') == {"text": r"\sqrt{x}"}

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { reviewQuestion } from "@/lib/api";
+import { markReviewed } from "@/lib/api";
 import type { Question } from "@/lib/types";
 
 export function ReviewForm({
@@ -27,7 +27,7 @@ export function ReviewForm({
     const confidence_flag = approve ? "verified" : "needs_review";
     const final_answer = approve ? answer.trim() : "";
     try {
-      await reviewQuestion(token, question.id, { confidence_flag, final_answer, explanation });
+      await markReviewed(token, question.id, { confidence_flag, final_answer, explanation });
       onSaved({
         ...question,
         confidence_flag,
@@ -51,36 +51,36 @@ export function ReviewForm({
         event.preventDefault();
         save(true);
       }}
-      className="mt-6 space-y-4 rounded-2xl border border-indigo-200 bg-white p-6 shadow-sm"
+      className="sheet mt-6 space-y-4 p-6"
     >
       <div>
-        <h2 className="text-lg font-semibold text-zinc-900">Review this answer</h2>
-        <p className="mt-1 text-sm text-zinc-500">Only admins see this form.</p>
+        <h2 className="text-2xl">Review this answer</h2>
+        <p className="mt-1 text-muted">Only admins see this form.</p>
       </div>
-      <label className="block text-sm font-medium text-zinc-700">
+      <label className="block font-medium text-ink">
         Answer
         <input
           value={answer}
           maxLength={1000}
           onChange={(event) => setAnswer(event.target.value)}
-          className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 font-normal"
+          className="mt-1 block w-full rounded-xl border border-rule bg-white px-3 py-2 font-normal outline-none ring-pen focus:ring-2"
         />
       </label>
-      <label className="block text-sm font-medium text-zinc-700">
+      <label className="block font-medium text-ink">
         Explanation
         <textarea
           value={explanation}
           maxLength={20000}
           rows={6}
           onChange={(event) => setExplanation(event.target.value)}
-          className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 font-normal"
+          className="mt-1 block w-full rounded-xl border border-rule bg-white px-3 py-2 font-normal outline-none ring-pen focus:ring-2"
         />
       </label>
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"
           disabled={saving || !answer.trim()}
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="key"
         >
           Approve answer
         </button>
@@ -88,16 +88,16 @@ export function ReviewForm({
           type="button"
           disabled={saving}
           onClick={() => save(false)}
-          className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50"
+          className="key key-white"
         >
           Hold back answer
         </button>
-        <p role="status" className="text-sm text-emerald-700">
+        <p role="status" className="text-tick">
           {message}
         </p>
       </div>
       {error ? (
-        <p role="alert" className="text-sm text-rose-600">
+        <p role="alert" className="text-red-pen">
           {error}
         </p>
       ) : null}

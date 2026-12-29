@@ -1,11 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { Header } from "@/components/Header";
+import { JoinClass } from "@/components/JoinClass";
 import { QuestionCard } from "@/components/QuestionCard";
-import { QuestionUpload } from "@/components/QuestionUpload";
 import { listQuestions } from "@/lib/api";
 import { createClient } from "@/lib/supabase/client";
 import type { Question } from "@/lib/types";
@@ -53,38 +54,37 @@ export default function DashboardPage() {
 
   if (loading || !token) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-50">
-        <p className="text-sm text-zinc-500">Loading...</p>
+      <div className="field field-marigold flex min-h-dvh items-center justify-center">
+        <p className="text-lg">Loading...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-zinc-50">
+    <div className="field field-marigold min-h-dvh pb-24">
       <Header email={email} />
-      <main className="mx-auto grid max-w-5xl gap-6 px-4 py-8 lg:grid-cols-[1.1fr_0.9fr]">
+      <main className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-[1.1fr_0.9fr]">
         {error ? (
-          <div className="lg:col-span-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+          <div className="lg:col-span-2 sheet p-4 text-red-pen">
             {error}
           </div>
         ) : null}
-        <QuestionUpload
-          token={token}
-          onUploaded={(id) => {
-            refreshQuestions(token);
-            router.push(`/question/${id}`);
-          }}
-        />
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold text-zinc-900">Recent questions</h2>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+            <h1 className="text-4xl">My questions</h1>
+            <Link href="/" className="key">
+              Ask a question
+            </Link>
+          </div>
           {questions.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-zinc-200 bg-white p-6 text-sm text-zinc-500">
-              No questions yet. Upload your first doubt to get started.
-            </p>
+            <p className="sheet p-6">Nothing here yet. Questions you ask while signed in are kept on this page.</p>
           ) : (
             questions.map((question) => <QuestionCard key={question.id} question={question} />)
           )}
         </section>
+        <div>
+          <JoinClass token={token} />
+        </div>
       </main>
     </div>
   );

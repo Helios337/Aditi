@@ -6,13 +6,13 @@ import { useRouter } from "next/navigation";
 
 import { ConfidenceBadge } from "@/components/ConfidenceBadge";
 import { Header } from "@/components/Header";
-import { listAdminQuestions, reviewQuestion } from "@/lib/api";
+import { listAdminQuestions, markReviewed } from "@/lib/api";
 import { createClient } from "@/lib/supabase/client";
-import { isWorking, type AdminQuestionSummary } from "@/lib/types";
+import type { AdminQuestionSummary } from "@/lib/types";
 
-/** Answers that nobody and nothing has checked yet, and questions without an answer. */
+/** Answers that nobody and nothing has checked yet. */
 function isOpen(question: AdminQuestionSummary) {
-  return !question.reviewed && !isWorking(question.status) && question.confidence_flag !== "verified";
+  return !question.reviewed && question.confidence_flag !== "verified";
 }
 
 export default function AdminPage() {
@@ -55,7 +55,7 @@ export default function AdminPage() {
   async function handleApprove(id: string) {
     if (!token) return;
     try {
-      await reviewQuestion(token, id, { confidence_flag: "verified" });
+      await markReviewed(token, id, { reviewed: true, confidence_flag: "verified" });
       setQuestions((current) =>
         current.map((question) =>
           question.id === id ? { ...question, reviewed: true, confidence_flag: "verified" } : question
@@ -71,25 +71,21 @@ export default function AdminPage() {
   const shown = showAll ? questions : open;
 
   return (
-    <div className="min-h-screen bg-zinc-50">
+    <div className="field field-marigold min-h-dvh pb-24">
       <Header email={email} />
-      <main className="mx-auto max-w-5xl px-4 py-8">
+      <main className="mx-auto max-w-6xl px-4 py-8">
         <div className="mb-6">
-          <h1 className="text-2xl font-semibold text-zinc-900">Review queue</h1>
-          <p className="mt-1 text-sm text-zinc-500">
+          <h1 className="text-4xl">Review queue</h1>
+          <p className="mt-2 text-lg">
             Open a question to correct its answer, approve it or hold it back.
           </p>
         </div>
 
-        {loading ? <p className="text-sm text-zinc-500">Loading...</p> : null}
-        {error ? (
-          <p role="alert" className="mb-4 text-sm text-rose-600">
-            {error}
-          </p>
-        ) : null}
+        {loading ? <p className="text-lg">Loading…</p> : null}
+        {error ? <p role="alert" className="sheet mb-4 p-4 text-red-pen">{error}</p> : null}
 
         {questions.length > 0 ? (
-          <div className="mb-4 flex gap-2" role="group" aria-label="Show">
+          <div className="mb-4 flex gap-3" role="group" aria-label="Show">
             {[
               { all: false, label: `To review (${open.length})` },
               { all: true, label: `All (${questions.length})` },
@@ -99,11 +95,7 @@ export default function AdminPage() {
                 type="button"
                 aria-pressed={showAll === all}
                 onClick={() => setShowAll(all)}
-                className={`rounded-lg border px-3 py-1.5 text-sm ${
-                  showAll === all
-                    ? "border-indigo-600 bg-indigo-50 font-medium text-indigo-700"
-                    : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
-                }`}
+                className={`key key-small ${showAll === all ? "" : "key-white"}`}
               >
                 {label}
               </button>
@@ -111,12 +103,9 @@ export default function AdminPage() {
           </div>
         ) : null}
 
-        <div
-          hidden={loading || (error !== null && questions.length === 0)}
-          className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white shadow-sm"
-        >
+        <div hidden={loading || (error !== null && questions.length === 0)} className="sheet overflow-x-auto">
           <table className="min-w-full text-left text-sm">
-            <thead className="bg-zinc-50 text-zinc-500">
+            <thead className="bg-desk text-muted">
               <tr>
                 <th className="px-4 py-3 font-medium">Topic</th>
                 <th className="px-4 py-3 font-medium">Status</th>
@@ -128,16 +117,16 @@ export default function AdminPage() {
             </thead>
             <tbody>
               {shown.map((question) => (
-                <tr key={question.id} className="border-t border-zinc-100">
+                <tr key={question.id} className="border-t border-rule">
                   <td className="px-4 py-3">
-                    <div className="font-medium text-zinc-900">{question.topic || question.subject || "No topic"}</div>
-                    <div className="text-xs text-zinc-400">
+                    <div className="font-medium text-ink">{question.topic || question.subject || "No topic"}</div>
+                    <div className="text-xs text-muted">
                       {question.created_at ? new Date(question.created_at).toLocaleString() : ""}
                     </div>
                   </td>
                   <td className="px-4 py-3 capitalize">{question.status}</td>
                   <td className="px-4 py-3">
-                    <ConfidenceBadge flag={question.confidence_flag} status={question.status} />
+                    <ConfidenceBadge flag={question.confidence_flag} reviewed={question.reviewed} />
                   </td>
                   <td className="px-4 py-3 max-w-xs truncate">{question.final_answer || "None yet"}</td>
                   <td className="px-4 py-3">{question.reviewed ? "Yes" : "No"}</td>
@@ -145,7 +134,7 @@ export default function AdminPage() {
                     <div className="flex gap-2">
                       <Link
                         href={`/question/${question.id}`}
-                        className="rounded-lg border border-zinc-200 px-2 py-1 text-xs hover:bg-zinc-50"
+                        className="key key-white key-small"
                       >
                         Open
                       </Link>
@@ -153,7 +142,7 @@ export default function AdminPage() {
                         <button
                           type="button"
                           onClick={() => handleApprove(question.id)}
-                          className="rounded-lg bg-indigo-600 px-2 py-1 text-xs text-white hover:bg-indigo-700"
+                          className="key key-small"
                         >
                           Approve
                         </button>
@@ -165,7 +154,7 @@ export default function AdminPage() {
             </tbody>
           </table>
           {shown.length === 0 ? (
-            <p className="p-6 text-sm text-zinc-500">
+            <p className="p-6 text-muted">
               {questions.length === 0 ? "No questions logged yet." : "Everything is reviewed."}
             </p>
           ) : null}

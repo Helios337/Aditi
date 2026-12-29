@@ -1,46 +1,91 @@
-import type { AdminQuestionSummary, ConfidenceFlag, Question } from "./types";
+import type { AdminQuestionSummary, Answer, CheckReport, ClassRoom, ClassSummary, Puzzle, Question, TeachReply } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-/** The API explains an error as {"detail": "..."}. Return only the sentence. */
-async function errorDetail(response: Response): Promise<string> {
-  const text = await response.text();
+function errorMessage(body: string, status: number): string {
   try {
-    const { detail } = JSON.parse(text);
-    return typeof detail === "string" ? detail : "";
+    const detail = JSON.parse(body).detail;
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail) && detail[0]?.msg) return detail[0].msg;
   } catch {
-    return text;
+    // Not JSON: fall through to the general message.
   }
+  return "Something went wrong (" + status + "). Please try again.";
 }
 
-async function apiFetch<T>(
-  path: string,
-  token: string,
-  options: RequestInit = {}
-): Promise<T> {
-  const response = await fetch(API_URL + path, {
-    ...options,
-    headers: {
-      ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
-      Authorization: `Bearer ${token.trim()}`,
-      ...(options.headers as Record<string, string>),
-    },
-  });
+async function apiFetch<T>(path: string, token: string | null, options: RequestInit = {}): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (options.body && !(options.body instanceof FormData)) headers.set("Content-Type", "application/json");
+  if (token) headers.set("Authorization", `Bearer ${token.trim()}`);
 
-  if (!response.ok) {
-    throw new Error((await errorDetail(response)) || "Request failed (" + response.status + ")");
+  let response: Response;
+  try {
+    response = await fetch(API_URL + path, { ...options, headers });
+  } catch {
+    throw new Error("Aditi's server is not answering. It may be waking up, so try again in a minute.");
   }
-
+  if (!response.ok) throw new Error(errorMessage(await response.text(), response.status));
   return response.json() as Promise<T>;
 }
 
-export async function uploadQuestion(token: string, file: File) {
-  const formData = new FormData();
-  formData.append("image", file);
-  return apiFetch<{ id: string; status: string }>("/api/questions", token, {
+export function checkWorking(token: string | null, lines: string[], task: string) {
+  return apiFetch<CheckReport>("/api/check", token, { method: "POST", body: JSON.stringify({ lines, task }) });
+}
+
+export function readWorking(token: string, file: File) {
+  const body = new FormData();
+  body.append("image", file);
+  return apiFetch<{ lines: string[]; confidence: number }>("/api/read-working", token, { method: "POST", body });
+}
+
+export function getPuzzle(level: string, avoid: string[]) {
+  const query = new URLSearchParams({ level, avoid: avoid.join(",") });
+  return apiFetch<Puzzle>("/api/teach?" + query, null);
+}
+
+export function answerPuzzle(answer: { id: string; line: number; reason?: string; fix?: string }) {
+  return apiFetch<TeachReply>("/api/teach", null, { method: "POST", body: JSON.stringify(answer) });
+}
+
+export function getSampleClass() {
+  return apiFetch<ClassSummary>("/api/sample-class", null);
+}
+
+export function listClasses(token: string) {
+  return apiFetch<ClassRoom[]>("/api/classes", token);
+}
+
+export function getClass(token: string, id: string) {
+  return apiFetch<ClassSummary>("/api/classes/" + id, token);
+}
+
+export function createClass(token: string, name: string) {
+  return apiFetch<ClassRoom>("/api/classes", token, { method: "POST", body: JSON.stringify({ name }) });
+}
+
+export function joinClass(token: string, code: string, displayName: string) {
+  return apiFetch<{ name: string }>("/api/classes/join", token, {
     method: "POST",
-    body: formData,
+    body: JSON.stringify({ code, display_name: displayName }),
   });
+}
+
+export function askQuestion(token: string | null, question: string, level: string) {
+  return apiFetch<Answer>("/api/ask", token, { method: "POST", body: JSON.stringify({ question, level }) });
+}
+
+export function readQuestion(token: string, file: File) {
+  const body = new FormData();
+  body.append("image", file);
+  return apiFetch<{ text: string; confidence: number; needs_diagram: boolean }>("/api/read-question", token, {
+    method: "POST",
+    body,
+  });
+}
+
+/** Whether the server has an AI model. Without one it answers typed maths and chemistry only. */
+export function getHealth() {
+  return apiFetch<{ ai: boolean }>("/health", null);
 }
 
 export async function getQuestion(token: string, id: string) {
@@ -55,13 +100,14 @@ export async function listAdminQuestions(token: string) {
   return apiFetch<AdminQuestionSummary[]>("/api/admin/questions", token);
 }
 
-export async function reviewQuestion(
+export async function markReviewed(
   token: string,
   id: string,
   payload: {
-    confidence_flag: ConfidenceFlag;
+    reviewed?: boolean;
     final_answer?: string;
     explanation?: string;
+    confidence_flag?: string;
   }
 ) {
   return apiFetch<{ ok: boolean }>("/api/admin/questions/" + id + "/review", token, {

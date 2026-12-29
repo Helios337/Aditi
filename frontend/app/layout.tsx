@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Baloo_2, Geist, Kalam } from "next/font/google";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -7,14 +7,26 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+// Headings.
+const baloo = Baloo_2({
+  variable: "--font-baloo",
+  subsets: ["latin"],
+});
+
+// The student's own handwriting. Interface text stays in Geist.
+const kalam = Kalam({
+  variable: "--font-kalam",
+  weight: ["400", "700"],
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "ADITI — JEE Doubt Solver",
-  description: "Pilot JEE doubt-solving platform with verified math answers",
+  title: "Aditi: ask any question, from KG to JEE",
+  description: "Paste a question from any subject and class. Aditi answers it, checks the calculation a second way, explains it for your class, and then helps you do it yourself.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#ffc21f",
 };
 
 export default function RootLayout({
@@ -25,10 +37,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      data-look="day"
+      className={`${geistSans.variable} ${baloo.variable} ${kalam.variable} h-full antialiased`}
       style={{ colorScheme: "light" }}
     >
-      <body className="min-h-full flex flex-col bg-zinc-50 text-zinc-900">{children}</body>
+      <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
 }

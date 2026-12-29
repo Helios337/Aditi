@@ -20,7 +20,6 @@ _JSON_MODE_MODELS = frozenset(
     {
         "meta-llama/llama-3.3-70b-instruct:free",
         "openai/gpt-oss-120b:free",
-        "qwen/qwen2.5-vl-72b-instruct:free",
     }
 )
 

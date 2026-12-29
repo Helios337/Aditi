@@ -1,157 +1,136 @@
-# ADITI
+# Aditi
 
-**ADITI** is a lean JEE doubt-solving pilot: upload a question image, extract text with an OpenRouter vision model, solve with SymPy, explain with an OpenRouter LLM, and manually review flagged answers.
+**Paste any school question, from KG to JEE and NEET, in any subject. Aditi answers it, tells you what she checked, and helps you do the next one yourself.**
 
-Phase 0 scope: **Upload → Vision OCR → SymPy → LLM explanation → human review**.
+Any chatbot can answer a question. It sounds just as sure when it is wrong, and it does the thinking for you. Aditi is built around those two problems.
+
+| | A chatbot | Aditi |
+|---|---|---|
+| **Is it right?** | You cannot tell | Every answer is marked: calculation checked, not checked, or do not rely on this |
+| **Is it for my class?** | Only if you ask | You pick KG, Class 1 to 12, JEE or NEET once |
+| **Do I learn it?** | It gives everything away | Hints first if you want them, then a similar question |
+| **Where did I go wrong?** | It guesses | Algebra finds the first wrong line in your own maths steps |
 
 ## How it works
 
 ```mermaid
 flowchart TD
-    photo["Student uploads a question photo"] --> ocr["Vision model<br/>reads the text and models the problem"]
-    ocr --> solver{"Can SymPy<br/>solve and check it?"}
-    solver -->|yes| verified["verified<br/>answer is shown"]
-    solver -->|the model answers alone| unverified["unverified<br/>shown with a warning"]
-    solver -->|unsure or no match| review["needs_review<br/>answer is held back"]
-    review --> admin["Admin review page"]
-    verified --> explain["Text model writes the explanation"]
-    unverified --> explain
-    review --> explain
+    q["1. You paste a question<br/>and pick your class"] --> typed{"Typed maths or a<br/>chemical equation?"}
+    typed -->|yes| solve["2. Solver works it out"]
+    typed -->|"no, it is in words"| plan["AI writes the calculation as a plan"]
+    plan -->|can be calculated| solve
+    plan -->|"facts, reasons, essays"| ai["AI answers"]
+    solve --> check["3. A second method checks the result<br/>(numbers, units or atoms)"]
+    ai --> again["3. AI answers again,<br/>without seeing the first answer"]
+    check --> lesson["4. Answer, hints and steps for your class,<br/>marked checked or not checked"]
+    again --> lesson
+    lesson --> you["5. Now you try: Aditi reads your steps<br/>and finds the first wrong line"]
 ```
 
-The student sees the status change while the question is processed.
-SymPy decides whether an answer is verified, not the language model.
+| Kind of question | What stands behind the answer |
+|---|---|
+| Maths | SymPy solves it and a different, numeric method must agree |
+| Physics, numerical chemistry | Worked out with units. A formula whose units do not fit is refused and planned again |
+| Chemical equations | Balanced with algebra, then every atom is counted |
+| Biology, English, history, reasons | Nothing can calculate these. Aditi says so, and warns when two AI attempts disagree |
 
-## Project structure
+"Calculation checked" has a limit. It means that the calculation is right. It cannot prove that the question was understood correctly, so the note under each answer says exactly what was calculated.
 
-```
-aditi/
-├── backend/          FastAPI pipeline + API
-├── frontend/         Next.js app (Vercel)
-├── supabase/         Postgres schema
-├── docker-compose.yml
-└── .env.example      Docker + shared env template
-```
+## The pages
 
-## Prerequisites
+| Page | What it is for | Needs an account |
+|---|---|---|
+| **Ask** (home) | Paste a question, get an answer or hints | No (yes for photos) |
+| **Check my working** | Marks the first wrong step in your maths and asks a guiding question | No (yes for photos) |
+| **Teach Aditi** | Aditi makes the mistake. You find it, explain it and fix it | No |
+| **My questions** | What you asked before, and joining a class | Yes |
+| **Teacher view** | The mistakes a class shares, and a starter for the next lesson | No for the sample class |
 
-- Node.js 20+ and Python 3.11+ (local dev), **or Docker**
-- Supabase project (free tier)
-- OpenRouter API key (get one at https://openrouter.ai/keys; free vision + text models configured in `.env`)
+### How "Check my working" decides
 
-## Quick start with Docker (recommended)
+- **Maths decides, not an AI model.** Two lines are compared with algebra and with numbers. A "wrong" always comes from a value that fits one line and not the other.
+- **Causes come from "buggy rules".** Aditi knows 37 common mistakes. She makes each one on purpose and sees which gives the student's line.
 
-Supabase stays hosted — Docker runs the backend and frontend only.
+## The look
 
-```bash
-cd Aditi
-cp .env.example .env
-# Edit .env with your Supabase + OpenRouter keys
+The screens are built like a geometry box: marigold tin, cobalt ink, green board, white rulers and one red pen.
 
-docker compose up --build
-```
+- **The marble run is the idea behind the checker.** A value of x rolls down the working, and the line that cannot hold it snaps.
+- **Aditi is drawn in code** (`components/Aditi.tsx`). She watches the marble, and her face follows how the lesson is going.
+- **There are four backgrounds** in `app/looks.css`. Change `data-look` in `app/layout.tsx` to `day`, `graph`, `paper` or `night`.
+- **All motion is CSS and SVG**, with no animation library. It stops when a device asks for reduced motion.
+- On phones, the main links sit at the bottom and maths signs have their own keys.
 
-Open [http://localhost:3000](http://localhost:3000). Backend API: [http://localhost:8000/health](http://localhost:8000/health).
+## How well it works
 
-| Service | Port |
-|---------|------|
-| Frontend | 3000 |
-| Backend | 8000 |
+Run `python -m tests.accuracy` and `python -m tests.fuzz` in `backend/` to repeat these.
 
-Stop: `docker compose down`
+| Test | Result |
+|---|---|
+| Held-out worked solutions, first run before any tuning | right line in 33 of 34, right cause in 12 of 18 |
+| The same set after fixes | right line in 34 of 34, right cause in 15 of 18 |
+| Random correct solutions | 3,053 checked, none marked wrong |
+| JEE-style problems written as solver plans | 30 of 30 solved and confirmed |
 
-**Notes:**
-- Root `.env` feeds both containers via `docker-compose.yml`.
-- `NEXT_PUBLIC_*` vars are baked into the frontend image at build time. After changing them, rebuild: `docker compose up --build`.
-- For local dev without Docker, copy the same values into `backend/.env` and `frontend/.env.local`.
+The limits of these numbers:
 
-## 1. Supabase setup
+- We wrote the test solutions ourselves. They are not from real students yet.
+- The JEE plans were written by hand, so they test the solver and not the AI model that reads questions.
+- **Answers to questions in words have not been measured.** They depend on the AI model you choose. Try 20 to 30 questions with known answers before you rely on one.
+- Photo reading has not been measured.
 
-1. Create a project at [supabase.com](https://supabase.com).
-2. Run `supabase/schema.sql` in the SQL Editor.
-3. Create a **private** storage bucket named `question-images`.
-4. Enable Email auth in Authentication → Providers.
-5. Copy these values:
-   - Project URL
-   - Anon key
-   - Service role key
-   - JWT secret (Project Settings → API → JWT Secret)
+## Run it
 
-## 2. Backend setup
+You need Python 3.11+ and Node.js 20+. Typed maths, balancing equations, checking, teaching and the sample class need **no keys at all**. Questions in words need an AI key.
 
 ```bash
 cd backend
-python3 -m venv .venv
-source .venv/bin/activate
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env
-# Edit .env with your keys
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --port 8000
 ```
-
-Required env vars (see `.env.example`):
-
-| Variable | Purpose |
-|----------|---------|
-| `SUPABASE_URL` | Supabase project URL |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-side DB/storage access |
-| `SUPABASE_JWT_SECRET` | Validate frontend auth tokens |
-| `OPENROUTER_API_KEY` | OpenRouter API key for LLM calls |
-| `OPENROUTER_VISION_MODEL` | Vision model used to OCR question images (e.g. `qwen/qwen2.5-vl-72b-instruct:free`) |
-| `OPENROUTER_TEXT_MODEL` | Text model for problem modeling + explanations (e.g. `deepseek/deepseek-r1:free`) |
-| `ADMIN_EMAILS` | Comma-separated admin emails for `/admin` |
-| `CORS_ORIGINS` | e.g. `http://localhost:3000` |
-
-API endpoints:
-
-- `GET /health` — health check
-- `POST /api/questions` — upload image (auth required)
-- `GET /api/questions/{id}` — poll question status
-- `GET /api/admin/questions` — review queue (admin only)
-- `PATCH /api/admin/questions/{id}/review` - approve, correct or hold back an answer (admin only)
-
-## 3. Frontend setup
 
 ```bash
 cd frontend
 npm install
-cp .env.local.example .env.local
-# Edit .env.local
 npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
 
-Frontend env:
+### Turn on questions in words
 
-| Variable | Purpose |
-|----------|---------|
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key |
-| `NEXT_PUBLIC_API_URL` | Backend URL (default `http://localhost:8000`) |
+1. Get a key at [openrouter.ai/keys](https://openrouter.ai/keys).
+2. Copy `backend/.env.example` to `backend/.env`, set `OPENROUTER_API_KEY`, and restart the backend.
 
-## 4. Confidence flags
+A question in words uses two AI calls, or three when a plan has to be corrected. The default `openrouter/free` picks any free model that is up, so its quality varies and OpenRouter limits it each day. For better answers, set `OPENROUTER_TEXT_MODEL` to one strong model.
 
-| Flag | Meaning |
-|------|---------|
-| `verified` | SymPy solved and verified — safe to show |
-| `unverified` | LLM-only answer — shown with warning |
-| `needs_review` | Low OCR confidence or solver disagreement — no bare final answer |
+### Turn on accounts, photos and classes
 
-You are the review queue at pilot scale.
-`/admin` lists the questions that nobody has checked yet.
-Open one to see the photo, then write or correct the answer and approve it, or hold it back.
-The student sees an approved answer as `verified`, with the note "Checked by a person".
+1. Create a project at [supabase.com](https://supabase.com) and run `supabase/schema.sql` in the SQL Editor. **Run it again after this update**: it adds two columns that keep answers.
+2. Turn on Email sign-in.
+3. Add the Supabase values to `backend/.env`, and copy `frontend/.env.local.example` to `frontend/.env.local` and fill it in.
 
-![The review form below a question](docs/review.png)
+| Backend variable | Purpose |
+|---|---|
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Database, storage and sign-in checks |
+| `OPENROUTER_API_KEY` | Questions in words, hints and steps, photo reading |
+| `OPENROUTER_VISION_MODEL`, `OPENROUTER_TEXT_MODEL` | Models to use. Check that they are still offered on OpenRouter |
+| `GUEST_QUESTIONS_PER_DAY`, `ALL_GUESTS_QUESTIONS_PER_DAY`, `USER_QUESTIONS_PER_DAY` | Daily limits that protect your AI key. Counts are kept in memory, so a restart clears them |
+| `ADMIN_EMAILS` | Who can open `/admin`, separated by commas |
+| `CORS_ORIGINS` | Address of the frontend |
 
-## 5. Deploy (when ready)
+| Frontend variable | Purpose |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | Address of the backend |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Accounts. Leave out for a demo without sign-in |
 
-- **Frontend:** Vercel — set root to `frontend/`, add env vars
-- **Backend:** Render or Fly.io — deploy `backend/`, set env vars
-- **Database:** Supabase (already hosted)
+With Docker: copy `.env.example` to `.env`, fill it in, then run `docker compose up --build`.
 
-Update `CORS_ORIGINS` and `NEXT_PUBLIC_API_URL` to production URLs.
+### Deploy
+
+- **Backend** (Render, Fly.io or similar): deploy `backend/` with its Dockerfile and set `CORS_ORIGINS` to the frontend address.
+- **Frontend** (Vercel): set the root to `frontend/` and set `NEXT_PUBLIC_API_URL` to the backend address.
 
 ### Demo accounts (optional)
 
@@ -164,51 +143,46 @@ SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... python scripts/seed_demo_users.py
 Set `DEMO_STUDENT_PASSWORD` and `DEMO_ADMIN_PASSWORD` to choose the passwords yourself.
 Add `admin@aditi.dev` to `ADMIN_EMAILS` to let the admin account open `/admin`.
 
-## Test it
+### Review answers
+
+`/admin` lists the answers that nothing has checked yet.
+Open one to correct it, approve it or hold it back.
+The student then sees "Checked by a person", or no answer when it was held back.
+
+## Tests
 
 ```bash
 cd backend
 pip install -r requirements-dev.txt
-python -m pytest
+pytest
 ```
-
-The tests cover the SymPy solver, which answers may be shown as verified, the question pipeline who may open the API and what an admin review changes.
-They need no keys and no network.
 
 ```bash
 cd frontend
-npm install
 npm run lint
 npm run build
 ```
 
-GitHub runs all of these on every push.
+GitHub runs all of these on every pull request.
 
-To check the whole path by hand:
+## Project structure
 
-1. Open http://localhost:8000/health. It should answer.
-2. Sign up, sign in and upload a photo of an algebra or calculus question.
-3. Watch the status go from `processing` to `completed`.
-4. An answer that SymPy could check is marked `verified`.
-5. Upload a blurry photo. It should be marked `needs_review` and appear in `/admin`.
+```
+backend/app/services/ask.py    the whole answer flow: solve, check, teach, compare
+backend/app/mathcore/          quick (typed questions), plan (solver), units, chemistry, answers (comparing),
+                               parser, checker, misconceptions, teach, classroom
+backend/app/services/          AI model calls, daily limits, time-limited maths processes
+backend/app/routes/            API
+backend/tests/                 tests, held-out solutions, accuracy and fuzz scripts
+frontend/app/                  pages: ask (home), check, teach, teacher, dashboard, question, admin
+supabase/schema.sql            database tables and access rules
+```
 
-## Roadmap
+## Student data
 
-| Phase | Scope |
-|-------|-------|
-| **0 (current)** | Vision OCR (OpenRouter) → SymPy → LLM explanation → manual review |
-| 1 | PYQ retrieval corpus + Wolfram escalation |
-| 2 | Vision LLM figures, Physics modeling, feedback |
-| 3 | Full-scale architecture if pilot succeeds |
-
-## Local development flow
-
-1. Start backend on port 8000
-2. Start frontend on port 3000
-3. Sign up / sign in
-4. Upload a JEE algebra/calculus question image
-5. Watch status update on the question page
-6. Review flagged items in `/admin`
+- Questions and working sent without an account are not stored by Aditi.
+- Questions in words, and photos, are sent to the AI model through OpenRouter. Photos are not stored.
+- A teacher sees only students who joined with the class code, under the name each student typed, and only work checked after joining.
 
 ## Licence
 

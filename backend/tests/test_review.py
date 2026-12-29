@@ -93,7 +93,7 @@ def test_an_answer_can_be_held_back(row):
     assert (row["final_answer"], row["confidence_flag"], row["reviewed"]) == (None, "needs_review", True)
 
 
-def test_the_sympy_mark_only_stays_with_the_answer_it_checked(row):
+def test_the_solver_mark_only_stays_with_the_answer_it_checked(row):
     row.update(final_answer="3", confidence_flag="verified", verified=True)
     review(row["id"])
     assert row["verified"] is True
@@ -107,13 +107,13 @@ def test_an_answer_also_completes_a_question_that_failed(row):
     assert (row["status"], row["error_message"]) == ("completed", None)
 
 
-@pytest.mark.parametrize("status", ["pending", "processing"])
-def test_a_question_in_progress_cannot_be_reviewed(row, status):
-    row["status"] = status
-    assert review(row["id"], confidence_flag="verified", final_answer="5").status_code == 409
+@pytest.mark.parametrize("path", ["/api/questions", "/api/admin/questions"])
+def test_sign_in_is_required(path):
+    assert client.get(path).status_code == 401
 
 
 def test_students_cannot_review(row):
+    assert client.get("/api/admin/questions", headers=as_user(STUDENT)).status_code == 403
     answer = client.patch(
         f"/api/admin/questions/{row['id']}/review", json={"confidence_flag": "verified"}, headers=as_user(STUDENT)
     )

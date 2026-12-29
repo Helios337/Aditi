@@ -1,4 +1,4 @@
-import { isWorking, type ConfidenceFlag, type QuestionStatus } from "@/lib/types";
+import type { ConfidenceFlag } from "@/lib/types";
 
 const styles: Record<ConfidenceFlag, string> = {
   verified: "bg-emerald-100 text-emerald-800 border-emerald-200",
@@ -7,20 +7,17 @@ const styles: Record<ConfidenceFlag, string> = {
 };
 
 const labels: Record<ConfidenceFlag, string> = {
-  verified: "Verified",
-  unverified: "AI-generated, not verified",
-  needs_review: "Needs review",
+  verified: "Calculation checked",
+  unverified: "AI answer, not checked",
+  needs_review: "Do not rely on this yet",
 };
 
-export function ConfidenceBadge({ flag, status }: { flag: ConfidenceFlag; status: QuestionStatus }) {
-  // Every question starts as "needs_review" in the database, so the flag says nothing yet.
-  const working = isWorking(status);
-  const style = working ? "bg-zinc-100 text-zinc-700 border-zinc-200" : styles[flag];
+export function ConfidenceBadge({ flag, reviewed = false }: { flag: ConfidenceFlag; reviewed?: boolean }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${style}`}
+      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[0.85rem] font-medium ${styles[flag]}`}
     >
-      {working ? "Working on it" : labels[flag]}
+      {reviewed && flag === "verified" ? "Checked by a person" : labels[flag]}
     </span>
   );
 }
