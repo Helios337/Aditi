@@ -19,7 +19,7 @@ export function QuestionCard({ question }: { question: Question }) {
             {question.ocr_text || "No text was read from this photo."}
           </p>
         </div>
-        <ConfidenceBadge flag={question.confidence_flag} reviewed={question.reviewed} />
+        <ConfidenceBadge flag={question.confidence_flag} reviewed={question.reviewed} web={!question.verified} />
       </div>
       <div className="mt-3 flex items-end justify-between gap-4 text-[0.9rem] text-muted">
         <span>{question.final_answer ? <Prose chemistry={question.subject === "chemistry"}>{question.final_answer}</Prose> : question.status}</span>

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -99,6 +100,16 @@ def test_check_works_without_an_account(client, database):
     assert body["misconception"]["id"] == "lost_root_division"
     assert body["practice"]["question"]
     assert "attempts" not in database.tables
+
+
+def test_the_similar_question_is_never_the_same_one(client, monkeypatch):
+    seeds = iter([1, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+    monkeypatch.setattr("app.mathcore.teach.random.randint", lambda *_: next(seeds))
+    first = client.post("/api/check", json={"lines": WRONG}).json()["practice"]["question"]
+    k, m = re.fullmatch(r"(\d+)x\^2 = (\d+)x", first).groups()
+    # The second draw gives the same question again, written here with other spacing.
+    again = client.post("/api/check", json={"lines": [f"{k}x^2={m}x", f"x = {int(m) // int(k)}"]}).json()
+    assert again["practice"]["question"] != first
 
 
 def test_check_rejects_bad_input(client):

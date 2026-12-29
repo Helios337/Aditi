@@ -126,7 +126,7 @@ export default function AdminPage() {
                   </td>
                   <td className="px-4 py-3 capitalize">{question.status}</td>
                   <td className="px-4 py-3">
-                    <ConfidenceBadge flag={question.confidence_flag} reviewed={question.reviewed} />
+                    <ConfidenceBadge flag={question.confidence_flag} reviewed={question.reviewed} web={!question.verified} />
                   </td>
                   <td className="px-4 py-3 max-w-xs truncate">{question.final_answer || "None yet"}</td>
                   <td className="px-4 py-3">{question.reviewed ? "Yes" : "No"}</td>

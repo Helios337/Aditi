@@ -11,11 +11,14 @@ SolverUsed = Literal["sympy", "wolfram", "llm_only"]
 
 
 Level = Literal["auto", "kg", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "jee", "neet"]
+Subject = Literal["maths", "physics", "chemistry", "biology", "science", "english", "hindi", "social science",
+                  "computer science", "other"]
 
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=2, max_length=3000)
     level: Level = "auto"
+    subject: Subject | None = None
 
 
 class QuestionResponse(BaseModel):

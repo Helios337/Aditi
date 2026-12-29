@@ -198,20 +198,26 @@ def reasons(puzzle: Puzzle) -> list[dict]:
     return [{"id": m, "text": CATALOGUE[m].idea} for m in chosen]
 
 
-def practice_for(misconception: str) -> dict | None:
-    """A fresh question where the same mistake is tempting."""
+def _squash(line: str) -> str:
+    return re.sub(r"\s+", "", normalize(clean(line)))
+
+
+def practice_for(misconception: str, question: str) -> dict | None:
+    """A fresh question where the same mistake is tempting, other than the one just checked."""
     if misconception not in TEMPLATES:
         return None
-    puzzle = build(f"{misconception}-{random.randint(1, 999999)}")
-    return {"title": puzzle.title, "question": puzzle.lines[0]}
+    for _ in range(50):  # some mistakes have only a few questions, so the same one can come up again
+        puzzle = build(f"{misconception}-{random.randint(1, 999999)}")
+        if _squash(puzzle.lines[0]) != _squash(question):
+            return {"title": puzzle.title, "question": puzzle.lines[0]}
+    return None
 
 
 def check_fix(puzzle: Puzzle, fix: str) -> tuple[bool, str]:
     """Is this a correct replacement for the line Aditi got wrong?"""
     before = puzzle.lines[: puzzle.wrong_line - 1]
-    squash = re.compile(r"\s+")
     try:
-        if squash.sub("", normalize(clean(fix))) in {squash.sub("", normalize(clean(line))) for line in before}:
+        if _squash(fix) in {_squash(line) for line in before}:
             return False, "That is the line before it. Take the next step from there."
         report = check_working([*before, fix])
     except MathParseError as exc:

@@ -3,11 +3,12 @@
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 
 from app.auth import AuthUser, get_current_user, get_optional_user
 from app.config import get_settings
-from app.models import AskRequest
+from app.models import AskRequest, Subject
 from app.routes.images import read_image
 from app.services.ask import NeedsAI, answer_question
 from app.services.limits import ai_questions
@@ -21,12 +22,13 @@ router = APIRouter(tags=["ask"])
 
 def _save(user_id: str, answer: dict) -> None:
     explanation = "\n".join(f"{n}. {s['text']}" for n, s in enumerate(answer["steps"], start=1))
+    calculated = answer["checked_by"] == "calculation"
     try:
         get_supabase().table("questions").insert({
             "student_id": user_id, "status": "completed", "ocr_text": answer["question"], "level": answer["level"],
             "subject": answer["subject"], "topic": answer["topic"], "answer": answer,
-            "solver_used": "sympy" if answer["flag"] == "verified" else "llm_only",
-            "verified": answer["flag"] == "verified", "confidence_flag": answer["flag"],
+            "solver_used": "sympy" if calculated else "llm_only",
+            "verified": calculated, "confidence_flag": answer["flag"],
             "final_answer": answer["answer"], "explanation": explanation,
         }).execute()
     except Exception:
@@ -48,11 +50,11 @@ def _may_use_ai(user: AuthUser | None, request: Request) -> bool:
 async def ask(
     payload: AskRequest,
     request: Request,
-    background: BackgroundTasks,
     user: Annotated[AuthUser | None, Depends(get_optional_user)],
 ) -> dict:
     try:
-        answer = await answer_question(payload.question.strip(), payload.level, _may_use_ai(user, request))
+        answer = await answer_question(payload.question.strip(), payload.level, _may_use_ai(user, request),
+                                       payload.subject)
     except NeedsAI as exc:
         if not get_settings().ai_ready:
             raise HTTPException(status_code=503, detail=(
@@ -64,7 +66,8 @@ async def ask(
     except (LLMServiceError, LLMRateLimitError, MathTimeout) as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     if user:
-        background.add_task(_save, user.user_id, answer)
+        # Before the reply, because a serverless host can pause the app once the reply is sent.
+        await run_in_threadpool(_save, user.user_id, answer)
     return answer
 
 
@@ -72,11 +75,12 @@ async def ask(
 async def read_photo_of_question(
     _: Annotated[AuthUser, Depends(get_current_user)],
     image: UploadFile = File(...),
+    subject: Annotated[Subject | None, Form()] = None,
 ) -> dict:
-    """The student sees and corrects this text before it is answered."""
+    """The page answers this text at once, unless it was hard to read. The student can correct it and ask again."""
     data = await read_image(image)
     try:
-        text, confidence, needs_diagram = await read_question(data, image.content_type)
+        text, confidence, needs_diagram = await read_question(data, image.content_type, subject)
     except (LLMServiceError, LLMRateLimitError) as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {"text": text, "confidence": confidence, "needs_diagram": needs_diagram}
