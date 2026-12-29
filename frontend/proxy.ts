@@ -3,7 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 
 import { getSupabaseUrl, SUPABASE_AUTH_COOKIE_NAME } from "@/lib/supabase/url";
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const response = NextResponse.next({ request });
 
   // Without Supabase there are no accounts. The public pages still work, so do not crash.
