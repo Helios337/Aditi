@@ -11,10 +11,12 @@ import { createClient } from "@/lib/supabase/client";
 const ACCOUNTS_READY = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 
-const DEMO_ACCOUNTS = [
-  { label: "Student demo", email: "demo@aditi.dev", password: "Demo123456!" },
-  { label: "Admin demo", email: "admin@aditi.dev", password: "Admin123456!" },
-] as const;
+// Anything NEXT_PUBLIC_ is readable by every visitor, so only the student account can be offered here.
+const DEMO_STUDENT_PASSWORD = process.env.NEXT_PUBLIC_DEMO_STUDENT_PASSWORD ?? "";
+
+const DEMO_ACCOUNTS = DEMO_STUDENT_PASSWORD
+  ? [{ label: "Student demo", email: "demo@aditi.dev", password: DEMO_STUDENT_PASSWORD }]
+  : [];
 
 export default function LoginPage() {
   return (
@@ -214,9 +216,9 @@ function LoginForm() {
           {isSignUp ? "Already have an account? Sign in" : "Need an account? Sign up"}
         </button>
 
-        {DEMO_MODE ? (
+        {DEMO_MODE && DEMO_ACCOUNTS.length > 0 ? (
           <div className="mt-6 rounded-xl border border-rule bg-desk p-4">
-            <p className="text-sm font-medium text-ink">Demo accounts</p>
+            <p className="text-sm font-medium text-ink">Demo account</p>
             <p className="mt-1 text-xs text-pen">
               Click to fill credentials, then sign in.
             </p>

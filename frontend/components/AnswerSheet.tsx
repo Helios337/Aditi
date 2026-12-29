@@ -11,12 +11,15 @@ import type { Answer } from "@/lib/types";
 export function AnswerSheet({
   answer,
   hintsFirst = false,
+  reviewed = false,
   onReveal,
   onPractice,
 }: {
   answer: Answer;
   /** Keep the answer covered and show one hint at a time. */
   hintsFirst?: boolean;
+  /** A person has checked the answer. */
+  reviewed?: boolean;
   onReveal?: () => void;
   onPractice?: (question: string) => void;
 }) {
@@ -32,7 +35,7 @@ export function AnswerSheet({
           <span className="capitalize">{answer.subject}</span>
           {answer.topic ? `, ${answer.topic}` : ""}
         </p>
-        {open ? <ConfidenceBadge flag={answer.flag} /> : null}
+        {open ? <ConfidenceBadge flag={answer.flag} reviewed={reviewed} /> : null}
       </div>
 
       {open ? (
@@ -47,7 +50,9 @@ export function AnswerSheet({
             <Prose chemistry={chemistry}>{answer.note}</Prose>
           </p>
 
-          <h3 className="mt-7 font-display text-xl font-bold">How to get there</h3>
+          {answer.steps.length > 0 ? (
+            <h3 className="mt-7 font-display text-xl font-bold">How to get there</h3>
+          ) : null}
           <ol className="mt-3 space-y-4">
             {answer.steps.map((step, index) => (
               <li key={index} className="flex gap-3">

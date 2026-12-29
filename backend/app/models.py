@@ -39,6 +39,7 @@ class QuestionResponse(BaseModel):
     answer: dict | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
+    can_review: bool = Field(default=False, description="True when the person asking is an admin")
 
 
 class AdminQuestionSummary(BaseModel):
@@ -56,8 +57,8 @@ class AdminQuestionSummary(BaseModel):
 
 class ReviewUpdate(BaseModel):
     reviewed: bool = True
-    final_answer: str | None = None
-    explanation: str | None = None
+    final_answer: str | None = Field(default=None, max_length=1000)
+    explanation: str | None = Field(default=None, max_length=20_000)
     confidence_flag: ConfidenceFlag | None = None
 
 

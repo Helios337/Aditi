@@ -60,6 +60,7 @@ CREATE INDEX IF NOT EXISTS idx_questions_created_at ON questions(created_at DESC
 
 ALTER TABLE questions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE feedback ENABLE ROW LEVEL SECURITY;
+ALTER TABLE corpus_solutions ENABLE ROW LEVEL SECURITY;  -- no policies: only the backend can use it
 
 DROP POLICY IF EXISTS "Students can view own questions" ON questions;
 CREATE POLICY "Students can view own questions"

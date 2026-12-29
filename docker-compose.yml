@@ -4,9 +4,7 @@ services:
       context: ./backend
     ports:
       - "8000:8000"
-    env_file:
-      - backend/.env
-      - .env
+    env_file: .env
     environment:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
     healthcheck:
@@ -31,6 +29,7 @@ services:
         NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
         NEXT_PUBLIC_DEMO_MODE: ${NEXT_PUBLIC_DEMO_MODE:-false}
+        NEXT_PUBLIC_DEMO_STUDENT_PASSWORD: ${NEXT_PUBLIC_DEMO_STUDENT_PASSWORD:-}
     ports:
       - "3000:3000"
     environment:

@@ -6,15 +6,35 @@ import { useEffect, useState } from "react";
 import { AnswerSheet } from "@/components/AnswerSheet";
 import { ConfidenceBadge } from "@/components/ConfidenceBadge";
 import { Header } from "@/components/Header";
+import { ReviewForm } from "@/components/ReviewForm";
 import { getQuestion } from "@/lib/api";
 import { createClient } from "@/lib/supabase/client";
-import type { Question } from "@/lib/types";
+import type { Answer, Question } from "@/lib/types";
+
+/** The saved answer with the reviewer's changes. An answer that was held back shows no result and no steps. */
+function reviewedAnswer(question: Question, answer: Answer): Answer {
+  const heldBack = question.confidence_flag === "needs_review";
+  const lines = heldBack ? [] : (question.explanation ?? "").split("\n").filter((line) => line.trim());
+  return {
+    ...answer,
+    answer: question.final_answer ?? null,
+    flag: question.confidence_flag,
+    note: heldBack ? "A person has reviewed this answer and held it back." : "A person has reviewed this answer.",
+    steps: lines.map((line, index) => {
+      const text = line.replace(/^\d+\.\s+/, "");
+      const original = answer.steps[index];
+      return { text, why: original?.text === text ? original.why : "" };
+    }),
+    trap: heldBack ? null : answer.trap,
+  };
+}
 
 export default function QuestionPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const [question, setQuestion] = useState<Question | null>(null);
   const [email, setEmail] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -32,7 +52,10 @@ export default function QuestionPage() {
         return;
       }
 
-      if (active) setEmail(session.user.email ?? null);
+      if (active) {
+        setEmail(session.user.email ?? null);
+        setToken(session.access_token);
+      }
 
       try {
         const data = await getQuestion(session.access_token, params.id);
@@ -67,21 +90,13 @@ export default function QuestionPage() {
       <main className="mx-auto max-w-3xl px-4 py-8">
         {error ? <p className="sheet p-4 text-red-pen">{error}</p> : null}
         {!question ? (
-          <p className="text-lg">Loading question…</p>
+          error ? null : <p className="text-lg">Loading question…</p>
         ) : question.answer ? (
           <>
             <p className="speech mb-6 text-lg before:hidden">{question.answer.question}</p>
             <AnswerSheet
-              answer={
-                question.reviewed
-                  ? {
-                      ...question.answer,
-                      answer: question.final_answer ?? question.answer.answer,
-                      flag: question.confidence_flag,
-                      note: "A person has reviewed this answer.",
-                    }
-                  : question.answer
-              }
+              answer={question.reviewed ? reviewedAnswer(question, question.answer) : question.answer}
+              reviewed={question.reviewed}
             />
           </>
         ) : (
@@ -93,7 +108,7 @@ export default function QuestionPage() {
                   {question.topic || "Your question"}
                 </h1>
               </div>
-              <ConfidenceBadge flag={question.confidence_flag} />
+              <ConfidenceBadge flag={question.confidence_flag} reviewed={question.reviewed} />
             </div>
 
             {question.image_url ? (
@@ -153,6 +168,7 @@ export default function QuestionPage() {
             </div>
           </article>
         )}
+        {question?.can_review && token ? <ReviewForm question={question} token={token} onSaved={setQuestion} /> : null}
       </main>
     </div>
   );

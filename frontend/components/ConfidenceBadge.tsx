@@ -12,12 +12,12 @@ const labels: Record<ConfidenceFlag, string> = {
   needs_review: "Do not rely on this yet",
 };
 
-export function ConfidenceBadge({ flag }: { flag: ConfidenceFlag }) {
+export function ConfidenceBadge({ flag, reviewed = false }: { flag: ConfidenceFlag; reviewed?: boolean }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[0.85rem] font-medium ${styles[flag]}`}
+      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[0.85rem] font-medium ${styles[flag]}`}
     >
-      {labels[flag]}
+      {reviewed && flag === "verified" ? "Checked by a person" : labels[flag]}
     </span>
   );
 }

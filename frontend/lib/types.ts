@@ -42,6 +42,7 @@ export interface Question {
   reviewed_at?: string | null;
   created_at?: string | null;
   updated_at?: string | null;
+  can_review?: boolean;
 }
 
 export interface AdminQuestionSummary {

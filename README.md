@@ -125,13 +125,29 @@ A question in words uses two AI calls, or three when a plan has to be corrected.
 | `NEXT_PUBLIC_API_URL` | Address of the backend |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Accounts. Leave out for a demo without sign-in |
 
-With Docker: copy `.env.example` to `.env` and to `backend/.env`, fill them in, then run `docker compose up --build`.
+With Docker: copy `.env.example` to `.env`, fill it in, then run `docker compose up --build`.
 
 ### Deploy
 
 - **Backend** (Render, Fly.io or similar): deploy `backend/` with its Dockerfile and set `CORS_ORIGINS` to the frontend address.
 - **Frontend** (Vercel): set the root to `frontend/` and set `NEXT_PUBLIC_API_URL` to the backend address.
-- Do not create the demo admin account from `scripts/seed_demo_users.py` on a public site. Its password is in this repository.
+
+### Demo accounts (optional)
+
+This makes one student and one admin account and prints their passwords once:
+
+```bash
+SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... python scripts/seed_demo_users.py
+```
+
+Set `DEMO_STUDENT_PASSWORD` and `DEMO_ADMIN_PASSWORD` to choose the passwords yourself.
+Add `admin@aditi.dev` to `ADMIN_EMAILS` to let the admin account open `/admin`.
+
+### Review answers
+
+`/admin` lists the answers that nothing has checked yet.
+Open one to correct it, approve it or hold it back.
+The student then sees "Checked by a person", or no answer when it was held back.
 
 ## Tests
 
@@ -140,6 +156,14 @@ cd backend
 pip install -r requirements-dev.txt
 pytest
 ```
+
+```bash
+cd frontend
+npm run lint
+npm run build
+```
+
+GitHub runs all of these on every pull request.
 
 ## Project structure
 
@@ -159,3 +183,7 @@ supabase/schema.sql            database tables and access rules
 - Questions and working sent without an account are not stored by Aditi.
 - Questions in words, and photos, are sent to the AI model through OpenRouter. Photos are not stored.
 - A teacher sees only students who joined with the class code, under the name each student typed, and only work checked after joining.
+
+## Licence
+
+[MIT](LICENSE)

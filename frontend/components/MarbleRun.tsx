@@ -59,7 +59,8 @@ function Ruler({ index, broken, dip }: { index: number; broken: boolean; dip: nu
   const flip = to[0] < from[0];
   const [left, right] = flip ? [to, from] : [from, to];
   const length = Math.hypot(right[0] - left[0], right[1] - left[1]);
-  const angle = (Math.atan2(right[1] - left[1], right[0] - left[0]) * 180) / Math.PI;
+  // Rounded, because Node and browsers can differ in the last digit and React then reports a mismatch.
+  const angle = ((Math.atan2(right[1] - left[1], right[0] - left[0]) * 180) / Math.PI).toFixed(3);
   const mid = length / 2;
   const edge = `L${mid + 5} -22 L${mid - 7} -9 L${mid + 6} 3 L${mid - 5} 13 L${mid + 2} 22`;
   const back = `L${mid + 2} 22 L${mid - 5} 13 L${mid + 6} 3 L${mid - 7} -9 L${mid + 5} -22`;
