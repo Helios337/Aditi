@@ -7,6 +7,7 @@ services:
     env_file: .env
     environment:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      PORT: 8000
     healthcheck:
       test:
         [
